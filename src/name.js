@@ -14,18 +14,6 @@ const el = (tag, attrs, parent) => {
 const palette = () => [...(CSS('--name-gradient').match(/#[0-9a-f]{3,8}/gi) || []),
   CSS('--color-lightest-slate'), CSS('--color-light-slate'), CSS('--color-slate')];
 
-// Ramer-Douglas-Peucker: the fewest points that keep a polyline within eps of the original, so a curved stroke becomes straight segments.
-function simplify(pts, eps) {
-  const [ax, ay] = pts[0], [bx, by] = pts[pts.length - 1], d = Math.hypot(bx - ax, by - ay) || 1;
-  let far = 0, at = 0;
-  for (let i = 1; i < pts.length - 1; i++) {
-    const dist = Math.abs((bx - ax) * (ay - pts[i][1]) - (ax - pts[i][0]) * (by - ay)) / d;
-    if (dist > far) { far = dist; at = i; }
-  }
-  return far > eps ? [...simplify(pts.slice(0, at + 1), eps).slice(0, -1), ...simplify(pts.slice(at), eps)] : [pts[0], pts[pts.length - 1]];
-}
-
-// opts.lines: draw each stroke as straight segments (a monoline, no brush shape) of width opts.width instead of the brush outline.
 // opts.gap: space between characters (glyph units); opts.style(i): {dx, dy, rot, scale} per character.
 function drawName(svg, data, opts = {}) {
   const gap = opts.gap ?? 100, strokes = [];
@@ -36,17 +24,8 @@ function drawName(svg, data, opts = {}) {
     const flip = el('g', { transform: 'scale(1,-1) translate(0,-900)' }, g);
     data[ch].strokes.forEach((d, si) => {
       const id = `s${ci}-${si}`;
-      const m = data[ch].medians[si];
-      if (opts.lines) {
-        const pts = simplify(m, opts.eps ?? 45);
-        const line = el('path', { d: 'M' + pts.map(p => p.join(' ')).join('L'), fill: 'none', 'stroke-width': opts.width ?? 70, 'stroke-linecap': 'square', 'stroke-linejoin': 'miter', class: 'stroke c' + (n++ % 6) }, flip);
-        const len = line.getTotalLength();
-        line.style.strokeDasharray = `${len} ${len + 10}`;
-        strokes.push({ line, len });
-        return;
-      }
       el('path', { d }, el('clipPath', { id }, flip));
-      const [px, py] = m[m.length - 2], [lx, ly] = m[m.length - 1];
+      const m = data[ch].medians[si], [px, py] = m[m.length - 2], [lx, ly] = m[m.length - 1];
       const k = Math.hypot(lx - px, ly - py) || 1;
       const pts = [...m, [lx + (lx - px) / k * 50, ly + (ly - py) / k * 50]];
       const line = el('path', { d: 'M' + pts.map(p => p.join(' ')).join('L'), fill: 'none', 'stroke-width': 240, 'clip-path': `url(#${id})`, class: 'stroke c' + (n++ % 6) }, flip);

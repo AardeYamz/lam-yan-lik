@@ -8,35 +8,31 @@
 <script>/*{{theme:yl-theme.js}}*/</script>
 <style>
 /*{{theme:yl-theme.css}}*/
-#falling{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-#falling svg{position:absolute;top:0;left:0;will-change:transform;filter:drop-shadow(0 2px 6px rgba(0,0,0,.25))}
-header,main{position:relative;z-index:1}
 .yl-head > .yl-actions{flex:0 0 auto;margin-left:auto}
 .stroke-link{position:fixed;left:50%;bottom:max(1.5rem,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;background:var(--md-sys-color-background)}
-main{min-height:calc(100svh - 6rem);justify-content:center;display:flex;flex-direction:column;align-items:center;gap:2rem;padding:1rem var(--yl-gutter,1rem) 3rem}
+main{display:flex;flex-direction:column;align-items:center;gap:2rem;padding:1rem var(--yl-gutter,1rem) 3rem}
 svg.name{width:min(96vw,1200px);height:auto;overflow:visible;cursor:pointer;filter:drop-shadow(0 .4rem 1.2rem var(--color-orange-opacity))}
 svg.name .stroke{stroke:var(--c0)}
 svg.name .c1{stroke:var(--c1)}svg.name .c2{stroke:var(--c2)}svg.name .c3{stroke:var(--c3)}svg.name .c4{stroke:var(--c4)}svg.name .c5{stroke:var(--c5)}
+.say{margin:0;font:400 1rem var(--yl-mono);letter-spacing:.08em;color:var(--md-sys-color-on-surface-variant)}
 </style>
 </head>
 <body>
-<div id="falling" aria-hidden="true"></div>
 <header class="yl-head compact">
+  <a class="yl-brand" href="https://yannislam.org" aria-label="Yannis Lam, home" data-yl-logo></a>
   <div class="yl-actions"><button type="button" class="yl-theme-toggle" data-yl-theme-toggle></button></div>
 </header>
 <main>
   <svg class="name" viewBox="-60 -40 3392 1100" role="img" aria-label="林恩力"></svg>
+  <p class="say">Lam Yan Lik &middot; /lam4 jan1 lik6/</p>
   <a class="yl-btn stroke-link" href="stroke-order/">Stroke order &rarr;</a>
 </main>
 <script>/*{{file:src/name.js}}*/</script>
-<script>/*{{file:src/falling-logos.js}}*/</script>
 <script>
 const DATA=/*{{file:src/stroke-data.json}}*/;
 const svg=document.querySelector('svg.name');
 // A loose, hand-written feel: each character tilted and nudged, set a little tight.
-const YL_LOGO=/*{{logo}}*/;
-fallingLogos(document.getElementById('falling'));
-const strokes=drawName(svg,DATA,{lines:true,gap:60,style:i=>[{rot:-4,dy:30,scale:1.02},{rot:2,dy:-20,scale:.98},{rot:-3,dy:20,scale:1.04}][i]});
+const strokes=drawName(svg,DATA,{gap:60,style:i=>[{rot:-4,dy:30,scale:1.02},{rot:2,dy:-20,scale:.98},{rot:-3,dy:20,scale:1.04}][i]});
 colorName(svg);
 const play=()=>playName(strokes,{speed:.45});
 svg.addEventListener('click',play);
