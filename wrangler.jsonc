@@ -4,8 +4,13 @@
   // Public page, no Cloudflare Access. The default *.workers.dev and preview URLs stay off so the page has one address.
   "workers_dev": false,
   "preview_urls": false,
-  // 林恩力.yannislam.org in punycode. A custom domain makes Cloudflare create the proxied DNS record itself.
-  "routes": [{ "pattern": "xn--tfr143asrf.yannislam.org", "custom_domain": true }],
+  // 林恩力.yannislam.org (punycode) plus the zh and cn aliases, all serving the same page. A custom domain makes Cloudflare
+  // create the proxied DNS record itself.
+  "routes": [
+    { "pattern": "xn--tfr143asrf.yannislam.org", "custom_domain": true },
+    { "pattern": "zh.yannislam.org", "custom_domain": true },
+    { "pattern": "cn.yannislam.org", "custom_domain": true }
+  ],
   // Assets only, no Worker script.
   "assets": {
     "directory": "./site",
