@@ -37,3 +37,12 @@ done
 
 # Previews are not for search engines. Appended to the root rules build.js wrote.
 printf '/pr-*\n  X-Robots-Tag: noindex, nofollow\n' >> site/_headers
+
+# A closed or merged PR's preview is gone, so send its old link to the home page instead of a 404. Only PRs that are not
+# open get a rule (a redirect is checked before the assets, so an open PR's preview must not have one).
+# 302, not 301: a PR number is never reused, but a browser should not cache a redirect for a link that may be reopened.
+: > site/_redirects
+gh pr list --state all --limit 1000 --json number,state --jq '.[] | select(.state != "OPEN") | .number' | sort -n | while read -r n; do
+  printf '/pr-%s / 302\n/pr-%s/* / 302\n' "$n" "$n" >> site/_redirects
+done
+echo "$(grep -c . site/_redirects) redirect rules for closed PRs"
