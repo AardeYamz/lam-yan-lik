@@ -12,6 +12,7 @@
 .stroke-link{position:fixed;left:50%;bottom:max(1.5rem,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;background:var(--md-sys-color-background)}
 main{display:flex;flex-direction:column;align-items:center;gap:2rem;padding:1rem var(--yl-gutter,1rem) 3rem}
 svg.name{width:min(96vw,1200px);height:auto;overflow:visible;filter:drop-shadow(0 .4rem 1.2rem var(--color-orange-opacity))}
+svg.name.v{width:auto;height:calc(100svh - 11rem);max-width:96vw}
 svg.name .stroke{stroke:var(--c0)}
 svg.name .c1{stroke:var(--c1)}svg.name .c2{stroke:var(--c2)}svg.name .c3{stroke:var(--c3)}svg.name .c4{stroke:var(--c4)}svg.name .c5{stroke:var(--c5)}
 </style>
@@ -30,9 +31,20 @@ svg.name .c1{stroke:var(--c1)}svg.name .c2{stroke:var(--c2)}svg.name .c3{stroke:
 const DATA=/*{{file:src/stroke-data.json}}*/;
 const svg=document.querySelector('svg.name');
 // A loose, hand-written feel: each character tilted and nudged, set a little tight.
-const strokes=drawName(svg,DATA,{gap:60,style:i=>[{rot:-4,dy:30,scale:1.02},{rot:2,dy:-20,scale:.98},{rot:-3,dy:20,scale:1.04}][i]});
-colorName(svg);
-playName(strokes,{loop:true,speed:.45});
+// On phones the name runs downwards, like traditional Chinese writing, sized to fit the screen.
+const phone=matchMedia('(max-width: 700px)');
+function layout(){
+  const v=phone.matches;
+  svg.textContent='';
+  svg.classList.toggle('v',v);
+  svg.setAttribute('viewBox',v?'-60 -40 1144 3312':'-60 -40 3392 1100');
+  const style=v?i=>[{rot:-4,dx:20,scale:1.02},{rot:2,dx:-20,scale:.98},{rot:-3,dx:15,scale:1.04}][i]:i=>[{rot:-4,dy:30,scale:1.02},{rot:2,dy:-20,scale:.98},{rot:-3,dy:20,scale:1.04}][i];
+  const strokes=drawName(svg,DATA,{gap:60,vertical:v,style});
+  colorName(svg);
+  playName(strokes,{loop:true,speed:.45});
+}
+phone.addEventListener('change',layout);
+layout();
 </script>
 </body>
 </html>
