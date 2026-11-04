@@ -1,0 +1,22 @@
+name: Mermaid lint
+
+# Parses every mermaid code block in the repo's Markdown files, using the shared linter in personal-domain-devops. Run locally: see CLAUDE.md.
+on:
+  push:
+    branches: [main]
+    paths: ['**/*.md', '.github/workflows/mermaid-lint.yml']
+  pull_request:
+    paths: ['**/*.md', '.github/workflows/mermaid-lint.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mermaid:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: AardeYamz/personal-domain-devops/mermaid-lint@v1
