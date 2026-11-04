@@ -15,6 +15,6 @@
 | `wrangler.jsonc` | Cloudflare Worker (static assets) on a custom domain |
 | `original.html` | the first, unthemed version (uses Hanzi Writer), kept as a backup |
 
-Every open PR is previewed at `https://xn--tfr143asrf.yannislam.org/pr-<number>/` (public, `noindex`; short form `https://cn.yannisl.am/pr-<number>/`, which redirects); the deploy comments the short link on the PR once it is live, and closing the PR removes it. `tools/stage-previews.sh` builds main and every open PR (each with its own `tools/build.js`) into `site/`.
+Every open PR is previewed at `https://xn--tfr143asrf.yannislam.org/pr-<number>/` (public, `noindex`; short form `https://cn.yannisl.am/pr-<number>/`, which redirects); the deploy comments the short link on the PR once it is live, and closing the PR removes it. `.github/workflows/sync-prs.yml` merges `main` into every open PR branch after each push to `main` (a conflict is reported on the PR) and then republishes the previews. `tools/stage-previews.sh` builds main and every open PR (each with its own `tools/build.js`) into `site/`.
 
 Every push to `main` builds and deploys through `.github/workflows/deploy.yml`; PRs only build. The repo needs the secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, plus DNS: Edit and Zone: Read on yannislam.org for the custom domain) and `CLOUDFLARE_ACCOUNT_ID`.
