@@ -11,8 +11,8 @@
 .yl-head > .yl-actions{flex:0 0 auto;margin-left:auto}
 main{display:flex;flex-direction:column;align-items:center;gap:1.5rem;padding:1rem var(--yl-gutter,1rem) 3rem}
 svg.name{width:min(98vw,1400px);height:auto}
-/* Phones: the name runs downwards, like traditional Chinese writing. */
-svg.name.v{width:min(80vw,420px)}
+/* Phones: the name runs downwards, like traditional Chinese writing, scaled to the screen height so the whole column fits with the caption and buttons. */
+svg.name.v{width:auto;height:calc(100svh - 14rem);max-width:96vw}
 svg.name .box{fill:var(--md-sys-color-surface-container);stroke:var(--md-sys-color-outline);stroke-width:4}
 svg.name .stroke{stroke:var(--c0)}
 svg.name .c1{stroke:var(--c1)}svg.name .c2{stroke:var(--c2)}svg.name .c3{stroke:var(--c3)}svg.name .c4{stroke:var(--c4)}svg.name .c5{stroke:var(--c5)}
