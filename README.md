@@ -4,7 +4,8 @@
 
 | Path | What |
 |---|---|
-| `src/pages/index.html` | the home page: the name in a loose, hand-written style, drawn once in per-stroke theme colors |
+| `src/pages/index.html` | the home page: the name as straight-line strokes, drawn once in per-stroke theme colors, over falling logos |
+| `src/falling-logos.js` | the falling logos, after v3's floating-logos (logo pieces come from the pinned `yl-theme.js` via `{{logo}}`) |
 | `src/pages/stroke-order.html` | `/stroke-order/`: the large, looping stroke-order animation (no background) |
 | `src/name.js` | draws the name from the stroke data, one colored path per stroke, and animates it |
 | `src/stroke-data.json` | stroke data for 林, 恩, 力 (hanzi-writer-data 2.0.1) |

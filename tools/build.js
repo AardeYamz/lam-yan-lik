@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the pages in src/pages/ into one self-contained HTML file each, with the {{theme:…}} and {{file:…}} markers filled in.
+// Builds the pages in src/pages/ into one self-contained HTML file each, with the {{theme:…}}, {{file:…}} and {{logo}} markers filled in.
 //
 //   node tools/build.js            writes dist/index.html and dist/stroke-order/index.html
 //   node tools/build.js --site     also stages site/ (what the Worker uploads) with a _headers file
@@ -13,7 +13,14 @@ const root = path.resolve(__dirname, '..');
 // source page -> output path
 const PAGES = { 'index.html': 'index.html', 'stroke-order.html': 'stroke-order/index.html' };
 
-const fill = src => src.replace(/\/\*\{\{(theme|file):([^}]+)\}\}\*\//g, (_, kind, name) => {
+// The logo's pieces ([fill, points] per polygon) as a JS array literal, taken from the pinned yl-theme.js so the falling logos match the theme.
+const logoPieces = () => {
+  const m = themeText('yl-theme.js').match(/var LOGO = (\[\[[\s\S]*?\]\])\s*,/);
+  if (!m) throw new Error('LOGO not found in yl-theme.js');
+  return m[1];
+};
+
+const fill = src => src.replace(/\/\*\{\{logo\}\}\*\//g, logoPieces).replace(/\/\*\{\{(theme|file):([^}]+)\}\}\*\//g, (_, kind, name) => {
   const text = kind === 'theme' ? themeText(name) : fs.readFileSync(path.join(root, name), 'utf8').trim();
   return text.replace(/<\/script/gi, '<\\/script');
 });
