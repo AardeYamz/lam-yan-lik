@@ -11,7 +11,7 @@
 | `theme.json`, `tools/theme.js` | the shared theme, pinned and hash-checked; `node tools/theme.js --bump` takes the newest version |
 | `tools/build.js` | `node tools/build.js --site` writes `dist/` and stages `site/` (one self-contained HTML file per page) |
 | `tools/check.js` | syntax-checks the built pages |
-| `tools/stage-previews.sh` | CI: stages `site/` with main and every open PR at `/pr-<number>/` |
+| `tools/stage-previews.sh` | CI: stages `site/` with main and every open PR at `/pr-<number>/`, and a `_redirects` that sends the link of every closed or merged PR to the home page |
 | `wrangler.jsonc` | Cloudflare Worker (static assets) on a custom domain |
 | `original.html` | the first, unthemed version (uses Hanzi Writer), kept as a backup |
 
