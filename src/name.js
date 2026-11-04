@@ -1,5 +1,6 @@
 // Draws 林恩力 from the stroke data (Hanzi Writer data, 1024-unit glyph box, y up) as one SVG, one colored path per stroke.
 // Each stroke is its own shape (clip) with a thick line along its median on top; animating the line's dash reveals the stroke.
+const BOX_PAD = 30;
 const SVGNS = 'http://www.w3.org/2000/svg';
 const CHARS = ['林', '恩', '力'];
 const CSS = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -14,13 +15,16 @@ const el = (tag, attrs, parent) => {
 const palette = () => [...(CSS('--name-gradient').match(/#[0-9a-f]{3,8}/gi) || []),
   CSS('--color-lightest-slate'), CSS('--color-light-slate'), CSS('--color-slate')];
 
+// opts.vertical: stack the characters top to bottom (as in traditional writing) instead of left to right; style(i) may then use dx.
+// opts.boxes: a rounded box behind each character (class "box"; pad it in the viewBox by BOX_PAD on every side).
 // opts.gap: space between characters (glyph units); opts.style(i): {dx, dy, rot, scale} per character.
 function drawName(svg, data, opts = {}) {
   const gap = opts.gap ?? 100, strokes = [];
-  let x = 0, n = 0;
+  let pos = 0, n = 0;
   CHARS.forEach((ch, ci) => {
     const st = opts.style ? opts.style(ci) : {};
-    const g = el('g', { transform: `translate(${x + (st.dx || 0)} ${st.dy || 0}) rotate(${st.rot || 0} 512 512) translate(512 512) scale(${st.scale || 1}) translate(-512 -512)` }, svg);
+    const g = el('g', { transform: `translate(${opts.vertical ? (st.dx || 0) : pos + (st.dx || 0)} ${opts.vertical ? pos + (st.dy || 0) : (st.dy || 0)}) rotate(${st.rot || 0} 512 512) translate(512 512) scale(${st.scale || 1}) translate(-512 -512)` }, svg);
+    if (opts.boxes) el('rect', { x: -BOX_PAD, y: -BOX_PAD, width: 1024 + 2 * BOX_PAD, height: 1024 + 2 * BOX_PAD, rx: 48, class: 'box' }, g);
     const flip = el('g', { transform: 'scale(1,-1) translate(0,-900)' }, g);
     data[ch].strokes.forEach((d, si) => {
       const id = `s${ci}-${si}`;
@@ -33,7 +37,7 @@ function drawName(svg, data, opts = {}) {
       line.style.strokeDasharray = `${len} ${len + 10}`;
       strokes.push({ line, len });
     });
-    x += 1024 + gap;
+    pos += 1024 + gap;
   });
   return strokes;
 }
