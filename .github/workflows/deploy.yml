@@ -1,0 +1,69 @@
+name: Build and deploy
+
+# Builds dist/index.html from src/ and the pinned theme, then (on main only) deploys it as a Cloudflare Worker
+# with static assets at https://林恩力.yannislam.org (xn--tfr143asrf.yannislam.org). Public: no Cloudflare Access.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Fetches the theme at the version pinned in theme.json and checks its SHA-256.
+      - name: Build the page and stage site/
+        run: node tools/build.js --site
+
+      - name: Syntax-check the built page
+        run: node tools/check.js
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: site/
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: site
+
+      - name: Require the Cloudflare secrets
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: test -n "$TOKEN" && test -n "$ACCOUNT" || { echo "::error::Set the repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Pinned so a deploy never falls back to wrangler 3.x, which can't deploy assets-only Workers.
+          wranglerVersion: '4'
+          command: deploy
