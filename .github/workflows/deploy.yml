@@ -4,7 +4,8 @@ name: Build and deploy
 # https://林恩力.yannislam.org (xn--tfr143asrf.yannislam.org). Public: no Cloudflare Access.
 #
 # Every open pull request is published too, at /pr-<number>/ on the same address (e.g.
-# https://xn--tfr143asrf.yannislam.org/pr-12/), and the deploy comments the link on the PR. One Worker serves
+# https://xn--tfr143asrf.yannislam.org/pr-12/), and the deploy comments the link on the PR in its short form,
+# https://cn.yannisl.am/pr-12/ (yannisl.am and cn.yannislam.org both redirect, see the personal-dns repo). One Worker serves
 # everything and a deploy replaces all its assets, so every run (a push to main, or a PR opened, updated or closed)
 # rebuilds main and all open PRs and uploads them together; closing a PR removes its preview.
 on:
@@ -96,7 +97,7 @@ jobs:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           while read -r n sha; do
-            gh pr comment "$n" --edit-last --create-if-none --body "**Preview:** https://xn--tfr143asrf.yannislam.org/pr-$n/ (deployed \`$sha\`)" </dev/null
+            gh pr comment "$n" --edit-last --create-if-none --body "**Preview:** https://cn.yannisl.am/pr-$n/ (deployed \`$sha\`)" </dev/null
           done < "$RUNNER_TEMP/staged.txt"
           while read -r n sha; do
             gh pr comment "$n" --edit-last --create-if-none --body "**No preview available:** \`$sha\` did not build. [Deploy run]($RUN)" </dev/null
