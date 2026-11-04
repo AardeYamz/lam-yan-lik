@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>林恩力 – stroke order</title>
+<meta name="description" content="Stroke-order animation of 林恩力 (Lam Yan Lik).">
+<script>/*{{theme:yl-theme.js}}*/</script>
+<style>
+/*{{theme:yl-theme.css}}*/
+main{display:flex;flex-direction:column;align-items:center;gap:1.5rem;padding:1rem var(--yl-gutter,1rem) 3rem}
+svg.name{width:min(98vw,1400px);height:auto}
+svg.name .stroke{stroke:var(--c0)}
+svg.name .c1{stroke:var(--c1)}svg.name .c2{stroke:var(--c2)}svg.name .c3{stroke:var(--c3)}svg.name .c4{stroke:var(--c4)}svg.name .c5{stroke:var(--c5)}
+.say{margin:0;font:400 1rem var(--yl-mono);letter-spacing:.08em;color:var(--md-sys-color-on-surface-variant)}
+.ctl{display:flex;gap:.75rem;flex-wrap:wrap;justify-content:center}
+</style>
+</head>
+<body>
+<header class="yl-head compact">
+  <a class="yl-brand" href="https://yannislam.org" aria-label="Yannis Lam, home" data-yl-logo></a>
+  <h1 class="yl-title">stroke order</h1>
+  <div class="yl-actions"><button type="button" class="yl-theme-toggle" data-yl-theme-toggle></button></div>
+</header>
+<main>
+  <svg class="name" viewBox="0 0 3272 1024" role="img" aria-label="Stroke-order animation of 林恩力"></svg>
+  <p class="say">林 lam4 &nbsp;&middot;&nbsp; 恩 jan1 &nbsp;&middot;&nbsp; 力 lik6</p>
+  <div class="ctl">
+    <a class="yl-btn" href="../">&larr; 林恩力</a>
+    <button type="button" class="yl-btn" id="pause">Pause</button>
+  </div>
+</main>
+<script>/*{{file:src/name.js}}*/</script>
+<script>
+const DATA=/*{{file:src/stroke-data.json}}*/;
+const svg=document.querySelector('svg.name');
+const strokes=drawName(svg,DATA);
+colorName(svg);
+const anims=playName(strokes,{loop:true});
+let paused=false;
+document.getElementById('pause').onclick=function(){
+  paused=!paused;this.textContent=paused?'Resume':'Pause';
+  anims.forEach(a=>paused?a.pause():a.play());
+};
+</script>
+</body>
+</html>
