@@ -1,6 +1,6 @@
 # lam-yan-lik
 
-林恩力 (Lam Yan Lik) written stroke by stroke, live at https://林恩力.yannislam.org (`xn--tfr143asrf.yannislam.org`). Also served, as aliases (not redirects), at https://zh.yannislam.org and https://cn.yannislam.org. Public, no Cloudflare Access.
+林恩力 (Lam Yan Lik) written stroke by stroke, live at https://林恩力.yannislam.org (`xn--tfr143asrf.yannislam.org`). https://cn.yannislam.org redirects here (a Single Redirect in the personal-dns repo); zh.yannislam.org is kept free for a translation. Public, no Cloudflare Access.
 
 | Path | What |
 |---|---|
