@@ -1,22 +1,27 @@
 name: Build and deploy
 
-# Builds dist/index.html from src/ and the pinned theme, then (on main only) deploys it as a Cloudflare Worker
-# with static assets at https://林恩力.yannislam.org (xn--tfr143asrf.yannislam.org). Public: no Cloudflare Access.
+# Builds the pages from src/ and the pinned theme. On main it deploys them as a Cloudflare Worker with static assets at
+# https://林恩力.yannislam.org (xn--tfr143asrf.yannislam.org). Public: no Cloudflare Access.
+#
+# Every open pull request is published too, at /pr-<number>/ on the same address (e.g.
+# https://xn--tfr143asrf.yannislam.org/pr-12/), and the deploy comments the link on the PR in its short form,
+# https://cn.yannisl.am/pr-12/ (yannisl.am and cn.yannislam.org both redirect, see the personal-dns repo). One Worker serves
+# everything and a deploy replaces all its assets, so every run (a push to main, or a PR opened, updated or closed)
+# rebuilds main and all open PRs and uploads them together; closing a PR removes its preview.
 on:
   push:
     branches: [main]
   pull_request:
+    # closed: redeploys without the PR's preview
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
+    if: github.event.action != 'closed'   # a closed PR only needs the deploy job
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -28,31 +33,45 @@ jobs:
           node-version: 24
 
       # Fetches the theme at the version pinned in theme.json and checks its SHA-256.
-      - name: Build the page and stage site/
+      - name: Build the pages
         run: node tools/build.js --site
 
-      - name: Syntax-check the built page
+      - name: Syntax-check the built pages
         run: node tools/check.js
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: site
-          path: site/
-          if-no-files-found: error
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Not for Dependabot PRs: they get no secrets. A skipped build (closed PR) still deploys, to drop the preview.
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') && github.actor != 'dependabot[bot]' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: write   # lists the open PRs to publish, and comments their preview links
+    concurrency:
+      group: cloudflare-deploy
+      cancel-in-progress: true
     steps:
+      # main, not the triggering SHA: the deploy always publishes main plus every open PR.
       - uses: actions/checkout@v7
         with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # The staging script comes from the triggering commit, so a PR that changes it is tested with its own version.
+      - uses: actions/checkout@v7
+        with:
+          path: ci
           persist-credentials: false
 
-      - uses: actions/download-artifact@v8
-        with:
-          name: site
-          path: site
+      - name: Stage site/ (main and every open PR)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash ci/tools/stage-previews.sh
 
       - name: Require the Cloudflare secrets
         env:
@@ -67,3 +86,46 @@ jobs:
           # Pinned so a deploy never falls back to wrangler 3.x, which can't deploy assets-only Workers.
           wranglerVersion: '4'
           command: deploy
+
+      # Only now that the deploy is live: every deploy publishes all open PRs, so each one gets its link (or a "no preview"
+      # note if it did not build), whichever run published it. The bot's comment is edited in place; the sha says which commit is live.
+      - name: Comment the preview links
+        continue-on-error: true   # the deploy is live either way; a comment hiccup must not post "deploy failed"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          while read -r n sha; do
+            gh pr comment "$n" --edit-last --create-if-none --body "**Preview:** https://cn.yannisl.am/pr-$n/ (deployed \`$sha\`)" </dev/null
+          done < "$RUNNER_TEMP/staged.txt"
+          while read -r n sha; do
+            gh pr comment "$n" --edit-last --create-if-none --body "**No preview available:** \`$sha\` did not build. [Deploy run]($RUN)" </dev/null
+          done < "$RUNNER_TEMP/skipped.txt"
+
+      - name: Comment that the deploy failed
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: gh pr comment "$PR" --edit-last --create-if-none --body "**No preview available:** the deploy of \`${SHA:0:7}\` failed. [Run]($RUN)"
+
+  # The build failed, so nothing was deployed for this push: say so rather than leave an old link looking current.
+  preview-build-failed:
+    needs: build
+    if: ${{ failure() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-26.04
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Comment that there is no preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: gh pr comment "$PR" --edit-last --create-if-none --body "**No preview available:** the build of \`${SHA:0:7}\` failed. [Run]($RUN)"
