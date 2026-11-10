@@ -6,46 +6,14 @@
 <link rel="icon" href="https://theme.yannislam.org/v2026-11-04-2151/favicon.svg" type="image/svg+xml"><link rel="icon" href="https://theme.yannislam.org/v2026-11-04-2151/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="https://theme.yannislam.org/v2026-11-04-2151/apple-touch-icon.png">
 <title>林恩力</title>
 <meta name="description" content="林恩力 (Lam Yan Lik), written stroke by stroke.">
-<script>/*{{theme:yl-theme.js}}*/</script>
-<style>
-/*{{theme:yl-theme.css}}*/
-.yl-head > .yl-actions{flex:0 0 auto;margin-left:auto}
-.stroke-link{position:fixed;left:50%;bottom:max(1.5rem,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;background:var(--md-sys-color-background)}
-main{display:flex;flex-direction:column;align-items:center;gap:2rem;padding:1rem var(--yl-gutter,1rem) 3rem}
-svg.name{width:min(96vw,1200px);height:auto;overflow:visible;filter:drop-shadow(0 .4rem 1.2rem var(--color-orange-opacity))}
-svg.name.v{width:auto;height:calc(100svh - 11rem);max-width:96vw}
-svg.name .stroke{stroke:var(--c0)}
-svg.name .c1{stroke:var(--c1)}svg.name .c2{stroke:var(--c2)}svg.name .c3{stroke:var(--c3)}svg.name .c4{stroke:var(--c4)}svg.name .c5{stroke:var(--c5)}
-</style>
 </head>
 <body>
+<!-- The header stays plain HTML: the theme script fills the logo and the toggle itself, so React must not own them. -->
 <header class="yl-head compact">
   <a class="yl-brand" href="https://yannislam.org" aria-label="Yannis Lam, home" data-yl-logo></a>
   <div class="yl-actions"><button type="button" class="yl-theme-toggle" data-yl-theme-toggle></button></div>
 </header>
-<main>
-  <svg class="name" viewBox="-60 -40 3392 1100" role="img" aria-label="林恩力"></svg>
-  <a class="yl-btn stroke-link" href="stroke-order/">Stroke order &rarr;</a>
-</main>
-<script>/*{{file:src/name.js}}*/</script>
-<script>
-const DATA=/*{{file:src/stroke-data.json}}*/;
-const svg=document.querySelector('svg.name');
-// A loose, hand-written feel: each character tilted and nudged, set a little tight.
-// On phones the name runs downwards, like traditional Chinese writing, sized to fit the screen.
-const phone=matchMedia('(max-width: 700px)');
-function layout(){
-  const v=phone.matches;
-  svg.textContent='';
-  svg.classList.toggle('v',v);
-  svg.setAttribute('viewBox',v?'-60 -40 1144 3312':'-60 -40 3392 1100');
-  const style=v?i=>[{rot:-4,dx:20,scale:1.02},{rot:2,dx:-20,scale:.98},{rot:-3,dx:15,scale:1.04}][i]:i=>[{rot:-4,dy:30,scale:1.02},{rot:2,dy:-20,scale:.98},{rot:-3,dy:20,scale:1.04}][i];
-  const strokes=drawName(svg,DATA,{gap:60,vertical:v,style});
-  colorName(svg);
-  playName(strokes,{loop:true,speed:.45});
-}
-phone.addEventListener('change',layout);
-layout();
-</script>
+<div id="root"></div>
+<script type="module" src="../entries/home.jsx"></script>
 </body>
 </html>

@@ -1,0 +1,44 @@
+import { Suspense, lazy, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import NameSvg from '../components/NameSvg.jsx';
+import { useMediaQuery } from '../lib/hooks.js';
+import '../app.css';
+
+// three.js is only fetched when the 3D view is shown.
+const Name3D = lazy(() => import('../components/Name3D.jsx'));
+
+// A loose, hand-written feel: each character tilted and nudged, set a little tight.
+const TILT_H = [{ rot: -4, dy: 30, scale: 1.02 }, { rot: 2, dy: -20, scale: .98 }, { rot: -3, dy: 20, scale: 1.04 }];
+const TILT_V = [{ rot: -4, dx: 20, scale: 1.02 }, { rot: 2, dx: -20, scale: .98 }, { rot: -3, dx: 15, scale: 1.04 }];
+const VIEWS = ['2D', '3D'], KEY = 'name-view';
+
+// 3D unless the visitor chose 2D before. Storage can be blocked; the page works without it.
+function savedView() {
+  try { return localStorage.getItem(KEY) === '2D' ? '2D' : '3D'; } catch { return '3D'; }
+}
+
+function Home() {
+  // On phones the name runs downwards, like traditional Chinese writing, sized to fit the screen.
+  const v = useMediaQuery('(max-width: 700px)');
+  const [view, setView] = useState(savedView);
+  const pick = next => {
+    setView(next);
+    try { localStorage.setItem(KEY, next); } catch { }
+  };
+  const flat = <NameSvg viewBox={v ? '-60 -40 1144 3312' : '-60 -40 3392 1100'} label="林恩力" gap={60} vertical={v} tilt={v ? TILT_V : TILT_H} loop speed={.45} />;
+  return (
+    <main className={'home' + (view === '3D' ? ' is3d' : '')}>
+      {view === '3D' ? <Suspense fallback={<div className="stage3d" />}><Name3D fallback={flat} /></Suspense> : flat}
+      <nav className="links">
+        <div className="seg" role="group" aria-label="View">
+          {VIEWS.map(name => (
+            <button key={name} type="button" className="yl-btn" aria-pressed={view === name} onClick={() => pick(name)}>{name}</button>
+          ))}
+        </div>
+        <a className="yl-btn" href="stroke-order/">Stroke order &rarr;</a>
+      </nav>
+    </main>
+  );
+}
+
+createRoot(document.getElementById('root')).render(<Home />);

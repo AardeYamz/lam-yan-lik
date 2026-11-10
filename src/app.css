@@ -1,0 +1,31 @@
+/* Page styles on top of the shared theme (yl-theme.css, inlined into every page by the build). */
+.yl-head > .yl-actions{flex:0 0 auto;margin-left:auto}
+main{display:flex;flex-direction:column;align-items:center}
+main.home{gap:2rem;padding:1rem var(--yl-gutter,1rem) 3rem}
+main.order{gap:1.5rem;padding:1rem var(--yl-gutter,1rem) 3rem}
+main.home.is3d{padding:0}
+
+svg.name{height:auto}
+svg.name .stroke{stroke:var(--c0)}
+svg.name .c1{stroke:var(--c1)}svg.name .c2{stroke:var(--c2)}svg.name .c3{stroke:var(--c3)}svg.name .c4{stroke:var(--c4)}svg.name .c5{stroke:var(--c5)}
+svg.name .box{fill:var(--md-sys-color-surface-container);stroke:var(--md-sys-color-outline);stroke-width:4}
+
+.home svg.name{width:min(96vw,1200px);overflow:visible;filter:drop-shadow(0 .4rem 1.2rem var(--color-orange-opacity))}
+.home svg.name.v{width:auto;height:calc(100svh - 11rem);max-width:96vw}
+.links{position:fixed;left:50%;bottom:max(1.5rem,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;display:flex;gap:.75rem;white-space:nowrap}
+.links .yl-btn{background:var(--md-sys-color-background)}
+/* 2D / 3D: two buttons joined into one control; the pressed one is filled. */
+.seg{display:flex}
+.seg .yl-btn{border-radius:0;min-width:3.25rem}
+.seg .yl-btn:first-child{border-radius:999px 0 0 999px}
+.seg .yl-btn:last-child{border-radius:0 999px 999px 0;margin-left:-1px}
+.seg .yl-btn[aria-pressed="true"]{background:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary)}
+
+.order svg.name{width:min(98vw,1400px)}
+/* Phones: the name runs downwards, like traditional Chinese writing, scaled to the screen height so the whole column fits with the caption and buttons. */
+.order svg.name.v{width:auto;height:calc(100svh - 14rem);max-width:96vw}
+.say{margin:0;font:400 1rem var(--yl-mono);letter-spacing:.08em;color:var(--md-sys-color-on-surface-variant)}
+.ctl{display:flex;gap:.75rem;flex-wrap:wrap;justify-content:center}
+
+.stage3d{width:100%;height:calc(100svh - 10rem);min-height:16rem}
+.stage3d canvas{display:block}

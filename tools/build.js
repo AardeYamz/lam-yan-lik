@@ -1,40 +1,34 @@
 #!/usr/bin/env node
-// Builds the pages in src/pages/ into one self-contained HTML file each, with the {{theme:…}} and {{file:…}} markers filled in.
+// Builds the React pages (src/pages/, src/entries/) with Vite, the pinned theme inlined into every page.
 //
-//   node tools/build.js            writes dist/index.html and dist/stroke-order/index.html
+//   node tools/build.js            writes dist/ (index.html, stroke-order/index.html, assets/)
 //   node tools/build.js --site     also stages site/ (what the Worker uploads) with a _headers file
 //
-// The theme files come from tools/theme.js (pinned in theme.json, SHA-256 checked).
+// The theme files come from tools/theme.js (pinned in theme.json, SHA-256 checked); vite.config.mjs inlines them.
+// Installs the npm packages first when they are missing, so the previews (tools/stage-previews.sh runs this file in a
+// bare checkout of every open PR) build without a separate install step.
 const fs = require('fs');
 const path = require('path');
-const { themeText } = require('./theme');
+const { execSync } = require('child_process');
 
 const root = path.resolve(__dirname, '..');
-// source page -> output path
-const PAGES = { 'index.html': 'index.html', 'stroke-order.html': 'stroke-order/index.html' };
+const PAGES = ['index.html', 'stroke-order/index.html'];
 
-const fill = src => src.replace(/\/\*\{\{(theme|file):([^}]+)\}\}\*\//g, (_, kind, name) => {
-  const text = kind === 'theme' ? themeText(name) : fs.readFileSync(path.join(root, name), 'utf8').trim();
-  return text.replace(/<\/script/gi, '<\\/script');
-});
+if (!fs.existsSync(path.join(root, 'node_modules/vite'))) execSync('npm ci --no-audit --no-fund', { cwd: root, stdio: 'inherit' });
 
-const out = {};
-for (const [src, dest] of Object.entries(PAGES)) {
-  const html = fill(fs.readFileSync(path.join(root, 'src/pages', src), 'utf8'));
-  if (/\{\{(theme|file):/.test(html)) throw new Error(src + ': unfilled marker');
-  out[dest] = html;
-}
-
-function write(base) {
-  fs.rmSync(base, { recursive: true, force: true });
-  for (const [dest, html] of Object.entries(out)) {
-    fs.mkdirSync(path.dirname(path.join(base, dest)), { recursive: true });
-    fs.writeFileSync(path.join(base, dest), html);
-    console.log(`${path.relative(root, path.join(base, dest))} ${html.length} bytes`);
+(async () => {
+  const { build } = await import('vite');
+  await build({ configFile: path.join(root, 'vite.config.mjs'), logLevel: 'warn' });
+  const dist = path.join(root, 'dist');
+  for (const p of PAGES) {
+    if (!fs.existsSync(path.join(dist, p))) throw new Error('dist/' + p + ' was not built');
+    console.log(`dist/${p} ${fs.statSync(path.join(dist, p)).size} bytes`);
   }
-}
-write(path.join(root, 'dist'));
-if (process.argv.includes('--site')) {
-  write(path.join(root, 'site'));
-  fs.writeFileSync(path.join(root, 'site/_headers'), '/*\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  Cache-Control: no-cache\n');
-}
+  if (process.argv.includes('--site')) {
+    const site = path.join(root, 'site');
+    fs.rmSync(site, { recursive: true, force: true });
+    fs.cpSync(dist, site, { recursive: true });
+    fs.writeFileSync(path.join(site, '_headers'), '/*\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  Cache-Control: no-cache\n');
+    console.log('staged site/');
+  }
+})().catch(e => { console.error(e); process.exit(1); });
