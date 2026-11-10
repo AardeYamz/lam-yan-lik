@@ -1,4 +1,4 @@
-// 林恩力 in 3D: every stroke is an extruded solid in its theme color, written in stroke order by a moving light, held,
+// 林恩力 in 3D: every stroke is a soft, matte, round-edged solid in its theme color, written in stroke order by a moving light, held,
 // then wiped away, while the name sways. One sway takes exactly one loop, so the loop has no seam.
 //
 // A stroke is revealed in the fragment shader: each fragment finds how far along the stroke's median it sits and is
@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { CELL, CHARS, STROKES, medianLengths, readPalette, strokePlan } from '../lib/name.js';
 
-const DEPTH = 110, GAP = 60, MID_Y = 388;      // glyph units; the glyph box runs from y -124 to 900
+const DEPTH = 80, GAP = 60, MID_Y = 388;      // glyph units; the glyph box runs from y -124 to 900
 const TILT = [4, -2, 3];                        // degrees per character, the same loose hand as the home page
 const SPEED = 0.6, HOLD = 2200, ERASE_SPAN = 900, ERASE_EACH = 650, REST = 500;   // ms
 const MAX_PTS = 16;                             // median points the shader can take (the data has at most 12)
@@ -55,7 +55,7 @@ function strokeMaterial(median) {
     uN: { value: median.length },
     uP: { value: 0 }, uE: { value: -1 }, uGlow: { value: 0 }, uGlowColor: { value: new THREE.Color() }
   };
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.15 });
+  const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 })   // matte: no highlights;
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -78,9 +78,10 @@ function start(host) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x1b2540, 1.1));
-  const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(-2, 3, 5); scene.add(key);
-  const rim = new THREE.DirectionalLight(0x8fb4ff, 1.2); rim.position.set(4, -1, -3); scene.add(rim);
+  // Soft light: mostly even sky light, a gentle key from the upper left and a faint fill, so the sides shade without glare.
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xa9b0c4, 2.1));
+  const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(-2, 3, 5); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(4, -1, 3); scene.add(fill);
   const pen = new THREE.PointLight(0xffffff, 0, 3, 2); scene.add(pen);
 
   // pivot sways; content is the name in glyph units, scaled so one character is one world unit.
@@ -97,7 +98,7 @@ function start(host) {
   });
   const strokes = STROKES.map(s => {
     const shape = shapeFrom(s.d), m = strokeMaterial(s.median);
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: DEPTH, bevelEnabled: true, bevelThickness: 10, bevelSize: 7, bevelSegments: 3, curveSegments: 10 });
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: DEPTH, bevelEnabled: true, bevelThickness: 24, bevelSize: 12, bevelOffset: -12, bevelSegments: 8, curveSegments: 12 });
     const mesh = new THREE.Mesh(geo, m.mat);
     const ghost = new THREE.Mesh(new THREE.ShapeGeometry(shape, 10), ghostMat);
     for (const o of [mesh, ghost]) { o.position.set(-CELL / 2, -MID_Y, 0); chars[s.ci].add(o); }
@@ -113,7 +114,7 @@ function start(host) {
     const p = readPalette();
     strokes.forEach(s => {
       s.mat.color.set(p[s.n % 6]);
-      s.uniforms.uGlowColor.value.set(p[s.n % 6]).lerp(new THREE.Color(0xffffff), 0.6);
+      s.uniforms.uGlowColor.value.set(p[s.n % 6]).lerp(new THREE.Color(0xffffff), 0.35);
     });
     ghostMat.color.set(p[4]);
     pen.color.set(p[0]).lerp(new THREE.Color(0xffffff), 0.5);
@@ -150,7 +151,7 @@ function start(host) {
       s.uniforms.uP.value = (e * 1.04 - 0.02) * s.total;
       s.uniforms.uE.value = (x * 1.04 - 0.02) * s.total;
       const glow = Math.min(1, 8 * e, 8 * (1 - e));
-      s.uniforms.uGlow.value = 1.2 * glow;
+      s.uniforms.uGlow.value = 0.7 * glow;
       s.mesh.visible = e > 0 && x < 1;
       s.mesh.scale.z = 0.45 + 0.55 * e;       // the stroke rises as it is written
       if (glow > 0) {
@@ -162,7 +163,7 @@ function start(host) {
         lit = glow;
       }
     });
-    pen.intensity = 0.5 * lit;
+    pen.intensity = 0.05 * lit;
     renderer.render(scene, camera);
   }
 
