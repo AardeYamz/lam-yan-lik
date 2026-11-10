@@ -4,13 +4,18 @@
 
 | Path | What |
 |---|---|
-| `src/pages/index.html` | the home page: the name in a loose, hand-written style, drawn once in per-stroke theme colors |
-| `src/pages/stroke-order.html` | `/stroke-order/`: the large, looping stroke-order animation (no background) |
-| `src/name.js` | draws the name from the stroke data, one colored path per stroke, and animates it |
+| `src/pages/` | one HTML shell per route (`/`, `/stroke-order/`): the theme header as plain HTML, and a `#root` its React entry mounts into |
+| `src/entries/home.jsx` | the home page: the name in 3D, with a 2D / 3D toggle (remembered in `localStorage`); 2D is the loose, hand-written name looping in per-stroke theme colors. three.js is loaded only for the 3D view |
+| `src/entries/stroke-order.jsx` | `/stroke-order/`: the large, looping stroke-order animation, with Pause |
+| `src/components/NameSvg.jsx` | the 2D name: one colored SVG path per stroke, revealed by animating a dash along its median |
+| `src/components/Name3D.jsx` | the 3D name (three.js): extruded strokes written and wiped in a seamless loop; a shader reveals each stroke along its median while the name sways. Shows the 2D name without WebGL, and holds still under `prefers-reduced-motion` |
+| `src/lib/name.js`, `src/lib/hooks.js` | stroke list, timing and palette shared by both; the media-query and theme-palette hooks |
+| `src/app.css` | page styles on top of the theme |
 | `src/stroke-data.json` | stroke data for 林, 恩, 力 (hanzi-writer-data 2.0.1) |
 | `theme.json`, `tools/theme.js` | the shared theme, pinned and hash-checked; `node tools/theme.js --bump` takes the newest version |
-| `tools/build.js` | `node tools/build.js --site` writes `dist/` and stages `site/` (one self-contained HTML file per page) |
-| `tools/check.js` | syntax-checks the built pages |
+| `vite.config.mjs`, `package.json` | React 19 + Vite; the build inlines the pinned theme into every page and uses relative asset paths, so it also works under `/pr-<number>/` |
+| `tools/build.js` | `node tools/build.js --site` (or `npm run build`) runs Vite into `dist/` and stages `site/`; runs `npm ci` first when `node_modules` is missing. `npm run dev` serves the pages with hot reload |
+| `tools/check.js` | checks the built pages: the theme script parses, the React root is there, every referenced asset exists |
 | `tools/stage-previews.sh` | CI: stages `site/` with main and every open PR at `/pr-<number>/`, and a `_redirects` that sends the link of every closed or merged PR to the home page |
 | `wrangler.jsonc` | Cloudflare Worker (static assets) on a custom domain |
 | `original.html` | the first, unthemed version (uses Hanzi Writer), kept as a backup |

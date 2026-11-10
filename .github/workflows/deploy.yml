@@ -32,11 +32,14 @@ jobs:
         with:
           node-version: 24
 
-      # Fetches the theme at the version pinned in theme.json and checks its SHA-256.
+      - name: Install the packages
+        run: npm ci
+
+      # Vite build; fetches the theme at the version pinned in theme.json and checks its SHA-256.
       - name: Build the pages
         run: node tools/build.js --site
 
-      - name: Syntax-check the built pages
+      - name: Check the built pages
         run: node tools/check.js
 
   deploy:
