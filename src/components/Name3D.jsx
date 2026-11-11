@@ -1,17 +1,27 @@
-// 林恩力 in 3D: every stroke is a soft, matte, round-edged solid in its theme color, written in stroke order by a moving light, held,
-// then wiped away, while the name sways. One sway takes exactly one loop, so the loop has no seam.
+// 林恩力 in 3D: the name is written, then each character turns into what it means.
 //
-// A stroke is revealed in the fragment shader: each fragment finds how far along the stroke's median it sits and is
-// dropped until the pen has passed it (uP), or once the eraser has (uE).
+// Writing. The printed outlines are not used. Each stroke is redrawn as a soft, matte ribbon along a smooth curve
+// through its median: heavy where the brush lands, thinning as it lifts, corners rounded off. Between strokes the brush
+// does not vanish: a hair-thin thread arcs up off the page to where the next stroke starts, so the whole name is one
+// continuous line, as in running script.
+//
+// Meaning. Once written, each character breaks into soft particles that drift into a picture of its meaning:
+// 林 a forest of conifers in the wind, 恩 (grace) a lotus breathing on the water, 力 (force) a burst of energy pulsing outwards, each
+// with its word underneath. Then they lift away and the writing starts again. The name sways throughout; one sway takes
+// exactly one loop, so the loop has no seam.
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { CELL, CHARS, STROKES, medianLengths, readPalette, strokePlan } from '../lib/name.js';
+import { CELL, CHARS, STROKES, medianLengths, readPalette } from '../lib/name.js';
 
-const DEPTH = 80, GAP = 60, MID_Y = 388;      // glyph units; the glyph box runs from y -124 to 900
-const TILT = [4, -2, 3];                        // degrees per character, the same loose hand as the home page
-const SPEED = 0.6, HOLD = 2200, ERASE_SPAN = 900, ERASE_EACH = 650, REST = 500;   // ms
-const MAX_PTS = 16;                             // median points the shader can take (the data has at most 12)
+const MEANINGS = ['forest', 'grace', 'force'];
+const GAP = 60, MID_Y = 388;                    // glyph units; the glyph box runs from y -124 to 900
+const TILT = [4, -2, 3];                        // degrees per character, the same loose hand as the 2D name
+const SPEED = 0.6;                              // writing speed (smaller is faster)
+const HOLD = 1200, STAGGER = 450, MORPH = 1800, SHOW = 3800, LEAVE = 1300, REST = 400;   // ms
 const FOV = 30;
+const RING = 16, FLAT = 0.72;                   // points around a ribbon; how much it is pressed flat against the page
+const THREAD = 3;                               // radius of the thread between strokes
+const PER_CHAR = 1700;                          // particles per character
 
 function shapeFrom(d) {
   const shape = new THREE.Shape(), tok = d.match(/[MLQCZ]|-?\d+(?:\.\d+)?/g);
@@ -29,151 +39,313 @@ function shapeFrom(d) {
   return shape;
 }
 
-const GLSL_HEAD = `
-uniform vec2 uMed[${MAX_PTS}]; uniform float uCum[${MAX_PTS}]; uniform int uN;
-uniform float uP; uniform float uE; uniform float uGlow; uniform vec3 uGlowColor;
-varying vec2 vObj;
-// Distance along the median (glyph units) of the median point nearest to p.
-float strokeT(vec2 p) {
-  float best = 1e12, t = 0.0;
-  for (int i = 0; i < ${MAX_PTS - 1}; i++) {
-    if (i >= uN - 1) break;
-    vec2 a = uMed[i], ab = uMed[i + 1] - a;
-    float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
-    vec2 d = p - (a + ab * h);
-    float dd = dot(d, d);
-    if (dd < best) { best = dd; t = mix(uCum[i], uCum[i + 1], h); }
-  }
-  return t;
-}`;
-
-function strokeMaterial(median) {
-  const cum = medianLengths(median);
-  const uniforms = {
-    uMed: { value: Array.from({ length: MAX_PTS }, (_, i) => new THREE.Vector2(...(median[Math.min(i, median.length - 1)]))) },
-    uCum: { value: Array.from({ length: MAX_PTS }, (_, i) => cum[Math.min(i, cum.length - 1)]) },
-    uN: { value: median.length },
-    uP: { value: 0 }, uE: { value: -1 }, uGlow: { value: 0 }, uGlowColor: { value: new THREE.Color() }
-  };
-  const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 })   // matte: no highlights;
-  mat.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vObj;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position.xy;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + GLSL_HEAD)
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfloat sT = strokeT(vObj);\nif (sT > uP || sT < uE) discard;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uGlowColor * uGlow * smoothstep(110.0, 0.0, uP - sT);');
-  };
-  return { mat, uniforms, total: cum[cum.length - 1], cum };
-}
+// How heavy each stroke is: the area of its printed outline over its length, so the ribbons keep the weight of the type.
+const weights = () => STROKES.map(s => {
+  const area = Math.abs(THREE.ShapeUtils.area(shapeFrom(s.d).getPoints(8))), cum = medianLengths(s.median);
+  return THREE.MathUtils.clamp(area / cum[cum.length - 1], 45, 120);
+});
 
 const ease = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const clamp01 = x => Math.min(1, Math.max(0, x));
+const mix = (a, b, t) => a + (b - a) * t;
+// Rounds a ribbon's end off: 1 away from the end, falling to 0 over one radius.
+const cap = (d, r) => (d >= r ? 1 : Math.sqrt(1 - (1 - d / r) ** 2));
+// Repeatable random numbers, so the forest, the lotus and the burst look the same on every visit.
+function seeded(seed) {
+  let a = seed;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
 
-function start(host) {
+// A ribbon along `curve` whose radius follows radiusAt(0..1). Rings are laid in order, so drawing a range of the index
+// shows any stretch of it.
+function ribbon(curve, len, radiusAt) {
+  const rings = Math.max(8, Math.ceil(len / 7)), pts = curve.getSpacedPoints(rings);
+  const pos = new Float32Array((rings + 1) * RING * 3), index = [];
+  const t = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3();
+  for (let i = 0; i <= rings; i++) {
+    curve.getTangentAt(i / rings, t);
+    side.set(-t.y, t.x, 0).normalize();           // across the stroke, in the page
+    up.crossVectors(t, side);                     // off the page
+    const r = radiusAt(i / rings);
+    for (let j = 0; j < RING; j++) {
+      const a = (j / RING) * Math.PI * 2, c = r * Math.cos(a), s = r * FLAT * Math.sin(a), o = (i * RING + j) * 3;
+      pos[o] = pts[i].x + side.x * c + up.x * s;
+      pos[o + 1] = pts[i].y + side.y * c + up.y * s;
+      pos[o + 2] = pts[i].z + side.z * c + up.z * s;
+    }
+    if (i < rings) for (let j = 0; j < RING; j++) {
+      const a = i * RING + j, b = i * RING + (j + 1) % RING;
+      index.push(a, b, a + RING, b, b + RING, a + RING);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return { geo, rings, pts };
+}
+
+// ---- The three meanings. Each returns one particle's place in the picture (glyph units around the character's
+// centre), its color and size, and `at(sec, out)`, which writes where it is `sec` seconds in and returns its opacity.
+
+const FOREST = { greens: ['#1f6b45', '#2f8f5b', '#58b676', '#8fd08a'], trunk: '#8a5a3c' };
+function forest(rnd) {
+  const trees = [-410, -275, -140, -5, 135, 270, 405].map(x => { const h = 470 + rnd() * 400; return { x: x + (rnd() - 0.5) * 50, z: (rnd() - 0.5) * 320, h, r: h * 0.25 }; });
+  return () => {
+    const t = trees[Math.floor(rnd() * trees.length)], trunk = rnd() < 0.1;
+    // Canopy: a cone in three tiers, denser low down. up = how far up the tree (the top sways most).
+    const k = trunk ? 0 : 1 - Math.cbrt(rnd()), up = trunk ? rnd() * 0.2 : 0.16 + 0.84 * k;
+    const rad = trunk ? 9 * rnd() : t.r * (1 - k) * (0.7 + 0.45 * (1 - (k * 3) % 1)) * Math.sqrt(rnd()), a = rnd() * Math.PI * 2;
+    const x = t.x + rad * Math.cos(a), y = -430 + up * t.h, z = t.z + rad * Math.sin(a), ph = t.x * 0.004 + rnd() * 0.6;
+    return {
+      color: trunk ? FOREST.trunk : FOREST.greens[Math.floor(rnd() * 4)], size: trunk ? 13 : 12 + rnd() * 10,
+      at(sec, out) { out.set(x + Math.sin(sec * 1.4 + ph) * 16 * up * up, y, z); return 1; }      // wind
+    };
+  };
+}
+
+const GRACE = { petals: ['#f0628a', '#ff8fab', '#ffb3c6', '#ffc8d6'], heart: '#ffc971', water: '#9fd3e6' };
+function grace(rnd) {
+  // A lotus seen from the side, the way it is usually drawn: pointed petals fanned upwards, tallest in the middle, a
+  // second row showing between them from behind, a golden heart, and two ripples on the water under it.
+  const fan = (n, spread, len, z) => Array.from({ length: n }, (_, i) => { const a = n === 1 ? 0 : (i / (n - 1) * 2 - 1) * spread; return { a, len: len * (1 - 0.28 * Math.abs(a) / spread), z }; });
+  const petals = [...fan(5, 1.05, 520, 40), ...fan(6, 1.3, 440, -50)];
+  return () => {
+    const kind = rnd(), u = rnd() ** 0.8, edge = rnd() < 0.4 ? (rnd() < 0.5 ? -1 : 1) : rnd() * 2 - 1;   // many particles sit on the petal's edge, to draw its outline
+    const pt = petals[Math.floor(rnd() * petals.length)], ra = rnd() * Math.PI * 2, rr = 55 * Math.cbrt(rnd()), ring = rnd() < 0.5 ? 300 : 430;
+    return {
+      color: kind < 0.07 ? GRACE.heart : kind < 0.2 ? GRACE.water : GRACE.petals[Math.min(3, Math.floor(u * 4))],
+      size: kind < 0.2 ? 11 : 10 + rnd() * 8,
+      at(sec, out) {
+        if (kind < 0.07) out.set(rr * Math.cos(ra), -250 + rr * 0.7 * Math.sin(ra), 30);                                          // heart
+        else if (kind < 0.2) { const g = ring + 18 * Math.sin(sec * 1.2 + ring); out.set(g * Math.cos(ra), -330 + 0.16 * g * Math.sin(ra), g * 0.5 * Math.sin(ra)); }   // ripples
+        else {
+          const ang = pt.a * (1 + 0.08 * Math.sin(sec * 1.1)), half = 0.19 * pt.len * Math.sin(Math.PI * u) ** 0.9 * (1 - 0.35 * u);    // the bloom breathes
+          const along = pt.len * u, across = half * edge;
+          out.set(Math.sin(ang) * along + Math.cos(ang) * across, -290 + Math.cos(ang) * along - Math.sin(ang) * across, pt.z + 70 * Math.sin(Math.PI * u) * Math.sign(pt.z));
+        }
+        return 1;
+      }
+    };
+  };
+}
+
+const FORCE = { colors: ['#ffe14d', '#ffb020', '#ff7f27', '#ff3d1a'], reach: 520, speed: 230 };
+function force(rnd) {
+  // Energy leaving a centre: particles run out along 28 rays, and shock rings expand between them, over and over.
+  return () => {
+    const ring = rnd() < 0.3, a = ring ? rnd() * Math.PI * 2 : (Math.floor(rnd() * 28) / 28) * Math.PI * 2 + (rnd() - 0.5) * 0.035;
+    const r0 = ring ? Math.floor(rnd() * 3) / 3 * FORCE.reach + rnd() * 10 : rnd() * FORCE.reach, dz = (rnd() - 0.5) * 0.25, base = 10 + rnd() * 10;
+    const p = {
+      color: FORCE.colors[0], size: base,
+      at(sec, out) {
+        const r = (r0 + sec * FORCE.speed) % FORCE.reach, k = r / FORCE.reach;
+        out.set(Math.cos(a) * r, -20 + Math.sin(a) * r, dz * r);
+        p.color = FORCE.colors[Math.min(3, Math.floor(k * 4))];                    // hot at the centre, red at the edge
+        p.size = base * (1.5 - 0.8 * k);
+        return Math.sin(Math.PI * Math.min(1, k * 1.15)) ** 0.5;                   // born at the centre, gone at the edge
+      }
+    };
+    return p;
+  };
+}
+const PICTURES = [forest, grace, force];
+
+const POINT_VERT = `
+attribute float aSize; attribute float aAlpha; attribute vec3 aColor;
+uniform float uScale; varying float vAlpha; varying vec3 vColor;
+void main() {
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = aSize * uScale / -mv.z;
+  vAlpha = aAlpha; vColor = aColor;
+}`;
+const POINT_FRAG = `
+varying float vAlpha; varying vec3 vColor;
+void main() {
+  float a = smoothstep(0.5, 0.2, length(gl_PointCoord - 0.5)) * vAlpha;   // a soft round dot
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(vColor, a);
+  #include <colorspace_fragment>
+}`;
+
+function start(host, labels) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  host.appendChild(renderer.domElement);
+  host.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
-  // Soft light: mostly even sky light, a gentle key from the upper left and a faint fill, so the sides shade without glare.
+  // Soft light: mostly even sky light, a gentle key from the upper left and a faint fill, so the ribbons shade without glare.
   scene.add(new THREE.HemisphereLight(0xffffff, 0xa9b0c4, 2.1));
   const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(-2, 3, 5); scene.add(key);
   const fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(4, -1, 3); scene.add(fill);
-  const pen = new THREE.PointLight(0xffffff, 0, 3, 2); scene.add(pen);
 
   // pivot sways; content is the name in glyph units, scaled so one character is one world unit.
   const pivot = new THREE.Group(), content = new THREE.Group();
   content.scale.setScalar(1 / CELL);
   pivot.add(content); scene.add(pivot);
 
-  const ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.09, depthWrite: false });
-  const chars = CHARS.map((_, ci) => {
-    const g = new THREE.Group();
-    g.rotation.z = THREE.MathUtils.degToRad(TILT[ci]);
-    content.add(g);
-    return g;
-  });
-  const strokes = STROKES.map(s => {
-    const shape = shapeFrom(s.d), m = strokeMaterial(s.median);
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: DEPTH, bevelEnabled: true, bevelThickness: 24, bevelSize: 12, bevelOffset: -12, bevelSegments: 8, curveSegments: 12 });
-    const mesh = new THREE.Mesh(geo, m.mat);
-    const ghost = new THREE.Mesh(new THREE.ShapeGeometry(shape, 10), ghostMat);
-    for (const o of [mesh, ghost]) { o.position.set(-CELL / 2, -MID_Y, 0); chars[s.ci].add(o); }
-    ghost.position.z = -30;
-    mesh.position.z = s.si * 3;   // later strokes sit a hair proud, as ink would, so crossing faces never share a depth
-    return { ...s, ...m, mesh, ghost };
-  });
+  // The brush tip while writing: a bead that closes the open end of the ribbon.
+  const head = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }));
+  head.visible = false; content.add(head);
 
-  const { plan, end } = strokePlan(strokes.map(s => s.total), SPEED);
-  const eraseAt = end + HOLD, total = eraseAt + ERASE_SPAN + ERASE_EACH + REST;
+  // The particles of all three characters, in one draw.
+  const COUNT = PER_CHAR * CHARS.length;
+  const pPos = new Float32Array(COUNT * 3), pCol = new Float32Array(COUNT * 3), pSize = new Float32Array(COUNT), pAlpha = new Float32Array(COUNT);
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  pGeo.setAttribute('aColor', new THREE.BufferAttribute(pCol, 3));
+  pGeo.setAttribute('aSize', new THREE.BufferAttribute(pSize, 1));
+  pGeo.setAttribute('aAlpha', new THREE.BufferAttribute(pAlpha, 1));
+  const pMat = new THREE.ShaderMaterial({ vertexShader: POINT_VERT, fragmentShader: POINT_FRAG, uniforms: { uScale: { value: 1 } }, transparent: true, depthWrite: false });
+  const points = new THREE.Points(pGeo, pMat);
+  points.frustumCulled = false; points.visible = false; content.add(points);
 
-  function recolor() {
-    const p = readPalette();
-    strokes.forEach(s => {
-      s.mat.color.set(p[s.n % 6]);
-      s.uniforms.uGlowColor.value.set(p[s.n % 6]).lerp(new THREE.Color(0xffffff), 0.35);
+  const weight = weights(), span = 3 * CELL + 2 * GAP;
+  let segs = [], parts = [], centres = [], end = 0, morphAt = 0, leaveAt = 0, total = 1;
+
+  // Lays the whole name out as one line (stroke, thread, stroke, thread, ... across all three characters), and gives
+  // every particle a place on a stroke to start from and a place in its character's picture to go to.
+  function build(vertical) {
+    segs.forEach(s => { content.remove(s.mesh); s.mesh.geometry.dispose(); s.mat.dispose(); });
+    segs = []; parts = [];
+    const offset = ci => ci * (CELL + GAP) + CELL / 2 - span / 2;
+    centres = CHARS.map((_, ci) => new THREE.Vector3(vertical ? 0 : offset(ci), vertical ? -offset(ci) : 0, 0));
+    const place = (ci, [x, y], z) => {
+      const a = THREE.MathUtils.degToRad(TILT[ci]), dx = x - CELL / 2, dy = y - MID_Y;
+      return new THREE.Vector3(centres[ci].x + dx * Math.cos(a) - dy * Math.sin(a), centres[ci].y + dx * Math.sin(a) + dy * Math.cos(a), z);
+    };
+    const add = (curve, len, radiusAt, dur, n, ci) => {
+      const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, transparent: true });   // matte: no highlights
+      const r = ribbon(curve, len, radiusAt), mesh = new THREE.Mesh(r.geo, mat);
+      content.add(mesh);
+      segs.push({ ...r, mesh, mat, curve, len, radiusAt, dur, n, ci });
+    };
+    let prev = null;
+    STROKES.forEach((s, i) => {
+      const m = s.median, last = m.length - 1;
+      // Each stroke bows a little off the page and sits a hair above the one before, so crossings layer like ink.
+      const curve = new THREE.CatmullRomCurve3(m.map((p, k) => place(s.ci, p, s.si * 6 + 28 * Math.sin(Math.PI * k / last))), false, 'centripetal');
+      const len = curve.getLength();
+      if (prev) {
+        // The thread: leaves along the last stroke's direction, arcs up, and lands along the next stroke's.
+        const a = prev.curve.getPoint(1), b = curve.getPoint(0), d = a.distanceTo(b), lift = THREE.MathUtils.clamp(0.2 * d, 25, 150);
+        const out = prev.curve.getTangent(1).multiplyScalar(0.25 * d).add(a).setZ(a.z + lift);
+        const into = curve.getTangent(0).multiplyScalar(-0.25 * d).add(b).setZ(b.z + lift);
+        const thread = new THREE.CubicBezierCurve3(a, out, into, b);
+        add(thread, thread.getLength(), () => THREAD, 110 + d * 0.22, -1, prev.ci);
+      }
+      // The brush: lands heavy, swells slightly, thins as it lifts; both ends rounded.
+      const r0 = weight[i] * 0.56;
+      const body = t => r0 * Math.max(0.42, 1 + 0.18 * Math.sin(Math.PI * t) - 0.55 * t ** 2.5);
+      add(curve, len, t => { const r = body(t); return r * cap(t * len, r) * cap((1 - t) * len, r); }, (350 + len * 0.8) * SPEED, s.n, s.ci);
+      prev = { curve, ci: s.ci };
     });
-    ghostMat.color.set(p[4]);
-    pen.color.set(p[0]).lerp(new THREE.Color(0xffffff), 0.5);
+    let t = 300;
+    segs.forEach(s => { s.start = t; t += s.dur; });
+    end = t; morphAt = end + HOLD; leaveAt = morphAt + (CHARS.length - 1) * STAGGER + MORPH + SHOW; total = leaveAt + LEAVE + REST;
+
+    const rnd = seeded(7), tan = new THREE.Vector3();
+    CHARS.forEach((_, ci) => {
+      const strokes = segs.filter(s => s.n >= 0 && s.ci === ci), sum = strokes.reduce((a, s) => a + s.len, 0), next = PICTURES[ci](rnd);
+      for (let k = 0; k < PER_CHAR; k++) {
+        // Start: a random spot on one of this character's strokes (longer strokes get more).
+        let pick = rnd() * sum, s = strokes[0];
+        for (const c of strokes) { s = c; pick -= c.len; if (pick <= 0) break; }
+        const u = rnd(), src = s.curve.getPointAt(u), r = s.radiusAt(u) * 0.85 * (rnd() * 2 - 1);
+        s.curve.getTangentAt(u, tan);
+        src.x += -tan.y * r; src.y += tan.x * r; src.z += s.radiusAt(u) * FLAT * 0.6;
+        parts.push({ ci, seg: s, src, delay: rnd(), swirl: rnd() * Math.PI * 2, pic: next() });
+      }
+    });
   }
 
-  let w = 0, h = 0;
+  const cStroke = new THREE.Color(), cPic = new THREE.Color(), spot = new THREE.Vector3();
+  function recolor() {
+    const p = readPalette();
+    segs.forEach(s => s.mat.color.set(s.n < 0 ? p[5] : p[s.n % 6]));
+  }
+
+  let w = 0, h = 0, vertical = null;
   function resize() {
     w = host.clientWidth; h = host.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h);
     camera.aspect = w / h;
     // Narrow screens: the name runs downwards, like traditional writing.
-    const vertical = camera.aspect < 0.8, span = 3 * CELL + 2 * GAP;
-    chars.forEach((g, ci) => {
-      const off = ci * (CELL + GAP) + CELL / 2 - span / 2;
-      g.position.set(vertical ? 0 : off, vertical ? -off : 0, 0);
-    });
-    const long = span / CELL / 2 + 0.12, short = 0.62, tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-    const hw = vertical ? short : long, hh = vertical ? long : short;
+    const v = camera.aspect < 0.8;
+    if (v !== vertical) { vertical = v; build(v); recolor(); }
+    const long = span / CELL / 2 + 0.12, short = 0.66, tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const hw = v ? short : long, hh = v ? long : short;
     camera.position.set(0, 0, Math.max(hh / tan, hw / (tan * camera.aspect)) * 1.08);
     camera.updateProjectionMatrix();
+    pMat.uniforms.uScale.value = h * renderer.getPixelRatio() / (2 * tan) / CELL;   // particle sizes are in glyph units
   }
 
-  const tip = new THREE.Vector3();
   function frame(ms, still) {
     const phase = still ? 0.9 : (ms / total) * Math.PI * 2;
     pivot.rotation.y = 0.5 * Math.sin(phase);
     pivot.rotation.x = -0.08 + 0.07 * Math.sin(2 * phase + 1);
     pivot.updateMatrixWorld(true);
-    let lit = 0;
-    strokes.forEach((s, i) => {
-      const e = ease((ms - plan[i].start) / plan[i].dur);
-      const x = ease((ms - eraseAt - (i / strokes.length) * ERASE_SPAN) / ERASE_EACH);
-      s.uniforms.uP.value = (e * 1.04 - 0.02) * s.total;
-      s.uniforms.uE.value = (x * 1.04 - 0.02) * s.total;
-      const glow = Math.min(1, 8 * e, 8 * (1 - e));
-      s.uniforms.uGlow.value = 0.7 * glow;
-      s.mesh.visible = e > 0 && x < 1;
-      s.mesh.scale.z = 0.45 + 0.55 * e;       // the stroke rises as it is written
-      if (glow > 0) {
-        // The pen light rides the tip of the stroke being written.
-        const at = e * s.total, k = Math.max(1, s.cum.findIndex(c => c >= at)), f = (at - s.cum[k - 1]) / ((s.cum[k] - s.cum[k - 1]) || 1);
-        const a = s.median[k - 1], b = s.median[k];
-        tip.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, DEPTH + 260);
-        pen.position.copy(s.mesh.localToWorld(tip));
-        lit = glow;
+
+    // How far each character has turned into its picture (0..1), and how far the pictures have lifted away.
+    const turn = CHARS.map((_, ci) => clamp01((ms - morphAt - ci * STAGGER) / MORPH)), gone = clamp01((ms - leaveAt) / LEAVE);
+    const sec = (ms - morphAt) / 1000;
+
+    head.visible = false;
+    for (const s of segs) {
+      const lin = clamp01((ms - s.start) / s.dur);
+      const p = s.n < 0 ? lin : 0.5 * lin + 0.5 * ease(lin);       // strokes ease a little; threads flick straight across
+      const last = Math.floor(p * s.rings), ink = 1 - ease(turn[s.ci] * 2.6);
+      s.mesh.visible = last > 0 && ink > 0;
+      s.mat.opacity = s.n < 0 ? 0.6 * ink : ink;                   // threads stay faint
+      s.mesh.geometry.setDrawRange(0, last * RING * 6);
+      if (p > 0 && p < 1) {
+        const x = p * s.rings, i = Math.min(s.rings - 1, Math.floor(x)), r = Math.max(THREAD, s.radiusAt(p));
+        head.position.lerpVectors(s.pts[i], s.pts[i + 1], x - i);
+        head.scale.set(r, r, r * FLAT);
+        head.material.color.copy(s.mat.color);
+        head.visible = true;
       }
+    }
+
+    points.visible = ms > morphAt && gone < 1;
+    if (points.visible) {
+      parts.forEach((q, k) => {
+        const m = turn[q.ci], fly = ease(clamp01(m * 1.3 - q.delay * 0.3)), o = k * 3;
+        const alpha = q.pic.at(sec, spot);
+        spot.add(centres[q.ci]);
+        const wob = 70 * Math.sin(Math.PI * fly), rise = 160 * gone * gone * (0.4 + q.delay);
+        pPos[o] = mix(q.src.x, spot.x, fly) + Math.cos(q.swirl) * wob;
+        pPos[o + 1] = mix(q.src.y, spot.y, fly) + Math.sin(q.swirl) * wob + rise;
+        pPos[o + 2] = mix(q.src.z, spot.z, fly) + wob * 0.6;
+        cStroke.copy(q.seg.mat.color).lerp(cPic.set(q.pic.color), fly);
+        pCol[o] = cStroke.r; pCol[o + 1] = cStroke.g; pCol[o + 2] = cStroke.b;
+        pSize[k] = mix(13, q.pic.size, fly);
+        pAlpha[k] = Math.min(1, m * 5) * mix(1, alpha, fly) * (1 - ease(gone));
+      });
+      for (const a of ['position', 'aColor', 'aSize', 'aAlpha']) pGeo.attributes[a].needsUpdate = true;
+    }
+
+    // The words sit under their pictures (beside nothing: just below each character's cell).
+    labels.forEach((el, ci) => {
+      spot.copy(centres[ci]).setY(centres[ci].y - 500);
+      content.localToWorld(spot).project(camera);
+      el.style.transform = `translate(${((spot.x + 1) / 2 * w).toFixed(1)}px, ${((1 - spot.y) / 2 * h).toFixed(1)}px) translate(-50%, 0)`;
+      el.style.opacity = still ? 1 : (ease(clamp01(turn[ci] * 1.6 - 0.5)) * (1 - ease(gone))).toFixed(3);
     });
-    pen.intensity = 0.05 * lit;
     renderer.render(scene, camera);
   }
 
+  // Reduced motion: the finished name with its three words, no movement.
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const t0 = performance.now();
-  const tick = () => frame(still ? eraseAt - 1 : (performance.now() - t0) % total, still);
+  const tick = () => frame(still ? morphAt - 1 : (performance.now() - t0) % total, still);
   let raf = 0;
   const loop = () => { tick(); raf = requestAnimationFrame(loop); };
 
-  recolor(); resize();
+  resize();
   const ro = new ResizeObserver(() => { resize(); tick(); });
   ro.observe(host);
   const onTheme = () => { recolor(); tick(); };
@@ -184,8 +356,8 @@ function start(host) {
     cancelAnimationFrame(raf);
     ro.disconnect();
     window.removeEventListener('yl-themechange', onTheme);
-    strokes.forEach(s => { s.mesh.geometry.dispose(); s.ghost.geometry.dispose(); s.mat.dispose(); });
-    ghostMat.dispose();
+    segs.forEach(s => { s.mesh.geometry.dispose(); s.mat.dispose(); });
+    head.geometry.dispose(); head.material.dispose(); pGeo.dispose(); pMat.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   };
@@ -196,8 +368,12 @@ export default function Name3D({ fallback = null }) {
   const host = useRef(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    try { return start(host.current); } catch (e) { console.error(e); setFailed(true); }
+    try { return start(host.current, [...host.current.querySelectorAll('.meaning')]); } catch (e) { console.error(e); setFailed(true); }
   }, []);
   if (failed) return fallback;
-  return <div className="stage3d" ref={host} role="img" aria-label="林恩力, written stroke by stroke in 3D" />;
+  return (
+    <div className="stage3d" ref={host} role="img" aria-label="林恩力 written in one continuous line, then each character becoming its meaning: forest, grace, force">
+      {MEANINGS.map(word => <span key={word} className="meaning" aria-hidden="true">{word}</span>)}
+    </div>
+  );
 }

@@ -5,10 +5,10 @@
 | Path | What |
 |---|---|
 | `src/pages/` | one HTML shell per route (`/`, `/stroke-order/`): the theme header as plain HTML, and a `#root` its React entry mounts into |
-| `src/entries/home.jsx` | the home page: the name in 3D, with a 2D / 3D toggle (remembered in `localStorage`); 2D is the loose, hand-written name looping in per-stroke theme colors. three.js is loaded only for the 3D view |
+| `src/entries/home.jsx` | the home page: the name in 3D (written, then turning into forest, grace and force), with a 2D / 3D toggle (remembered in `localStorage`); 2D is the loose, hand-written name looping in per-stroke theme colors. three.js is loaded only for the 3D view |
 | `src/entries/stroke-order.jsx` | `/stroke-order/`: the large, looping stroke-order animation, with Pause |
 | `src/components/NameSvg.jsx` | the 2D name: one colored SVG path per stroke, revealed by animating a dash along its median |
-| `src/components/Name3D.jsx` | the 3D name (three.js): extruded strokes written and wiped in a seamless loop; a shader reveals each stroke along its median while the name sways. Shows the 2D name without WebGL, and holds still under `prefers-reduced-motion` |
+| `src/components/Name3D.jsx` | the 3D name (three.js). The name is written as one continuous brush line: each stroke a soft matte ribbon along a smoothed median, joined to the next by a thin thread. Then each character breaks into particles that form its meaning (林 a forest, 恩 grace as a lotus, 力 force as a burst), with the word under it, before the loop starts again. Shows the 2D name without WebGL, and holds still under `prefers-reduced-motion` |
 | `src/lib/name.js`, `src/lib/hooks.js` | stroke list, timing and palette shared by both; the media-query and theme-palette hooks |
 | `src/app.css` | page styles on top of the theme |
 | `src/stroke-data.json` | stroke data for 林, 恩, 力 (hanzi-writer-data 2.0.1) |
