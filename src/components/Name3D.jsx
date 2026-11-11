@@ -1,9 +1,8 @@
 // 林恩力 in 3D: the name is written, then each character turns into what it means.
 //
 // Writing. The printed outlines are not used. Each stroke is redrawn as a soft, matte ribbon along a smooth curve
-// through its median: heavy where the brush lands, thinning as it lifts, corners rounded off. Within a character the
-// brush does not vanish: a hair-thin thread arcs up off the page to where the next stroke starts, so each character is
-// one continuous line, as in running script. Between characters the brush lifts, so the three stand apart.
+// through its median: heavy where the brush lands, thinning as it lifts, corners rounded off. Between strokes the brush
+// lifts off the page for a moment (longer between characters); nothing joins one stroke to the next.
 //
 // Meaning. Once written, each character breaks into soft particles that drift into a picture of its meaning:
 // 林 a forest of conifers in the wind, 恩 (grace) a lotus breathing on the water, 力 (force) a burst of energy pulsing outwards, each
@@ -23,7 +22,6 @@ const SPEED = 0.6;                              // writing speed (smaller is fas
 const HOLD = 1200, STAGGER = 450, MORPH = 1800, SHOW = 3600, FUSE = 2400, STAMP = 2200, LEAVE = 1300, REST = 400;   // ms
 const FOV = 30;
 const RING = 16, FLAT = 0.72;                   // points around a ribbon; how much it is pressed flat against the page
-const THREAD = 3;                               // radius of the thread between strokes
 const LIFT = 350;                               // ms the brush is off the page between characters
 const FILL = 0.9;                               // how much of the screen's height (or width) the seal fills
 const PER_CHAR = 1700;                          // particles per character
@@ -245,7 +243,7 @@ function start(host, labels) {
   const seal = sealPoints(COUNT, seeded(11)), sealRed = new THREE.Color(SEAL_RED);
   let segs = [], parts = [], centres = [], end = 0, morphAt = 0, fuseAt = 0, leaveAt = 0, total = 1, grow = 1;
 
-  // Lays the name out as three lines (stroke, thread, stroke, ... within each character), and gives
+  // Lays the strokes of the name out in writing order, and gives
   // every particle a place on a stroke to start from and a place in its character's picture to go to.
   function build(vertical) {
     segs.forEach(s => { content.remove(s.mesh); s.mesh.geometry.dispose(); s.mat.dispose(); });
@@ -256,11 +254,11 @@ function start(host, labels) {
       const a = THREE.MathUtils.degToRad(TILT[ci]), dx = x - CELL / 2, dy = y - MID_Y;
       return new THREE.Vector3(centres[ci].x + dx * Math.cos(a) - dy * Math.sin(a), centres[ci].y + dx * Math.sin(a) + dy * Math.cos(a), z);
     };
-    const add = (curve, len, radiusAt, dur, n, ci) => {
+    const add = (curve, len, radiusAt, dur, pause, n, ci) => {
       const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, transparent: true });   // matte: no highlights
       const r = ribbon(curve, len, radiusAt), mesh = new THREE.Mesh(r.geo, mat);
       content.add(mesh);
-      segs.push({ ...r, mesh, mat, curve, len, radiusAt, dur, n, ci, pause: 0 });
+      segs.push({ ...r, mesh, mat, curve, len, radiusAt, dur, pause, n, ci });
     };
     let prev = null;
     STROKES.forEach((s, i) => {
@@ -268,19 +266,12 @@ function start(host, labels) {
       // Each stroke bows a little off the page and sits a hair above the one before, so crossings layer like ink.
       const curve = new THREE.CatmullRomCurve3(m.map((p, k) => place(s.ci, p, s.si * 6 + 28 * Math.sin(Math.PI * k / last))), false, 'centripetal');
       const len = curve.getLength();
-      if (prev && prev.ci === s.ci) {
-        // The thread: leaves along the last stroke's direction, arcs up, and lands along the next stroke's.
-        const a = prev.curve.getPoint(1), b = curve.getPoint(0), d = a.distanceTo(b), lift = THREE.MathUtils.clamp(0.2 * d, 25, 150);
-        const out = prev.curve.getTangent(1).multiplyScalar(0.25 * d).add(a).setZ(a.z + lift);
-        const into = curve.getTangent(0).multiplyScalar(-0.25 * d).add(b).setZ(b.z + lift);
-        const thread = new THREE.CubicBezierCurve3(a, out, into, b);
-        add(thread, thread.getLength(), () => THREAD, 110 + d * 0.22, -1, prev.ci);
-      }
+      // The brush lifts between strokes for as long as it takes to travel to the next one, longer between characters.
+      const pause = !prev ? 0 : prev.ci !== s.ci ? LIFT : 110 + prev.curve.getPoint(1).distanceTo(curve.getPoint(0)) * 0.22;
       // The brush: lands heavy, swells slightly, thins as it lifts; both ends rounded.
       const r0 = weight[i] * 0.56;
       const body = t => r0 * Math.max(0.42, 1 + 0.18 * Math.sin(Math.PI * t) - 0.55 * t ** 2.5);
-      add(curve, len, t => { const r = body(t); return r * cap(t * len, r) * cap((1 - t) * len, r); }, (350 + len * 0.8) * SPEED, s.n, s.ci);
-      if (prev && prev.ci !== s.ci) segs[segs.length - 1].pause = LIFT;   // a new character: the brush lifts, no thread
+      add(curve, len, t => { const r = body(t); return r * cap(t * len, r) * cap((1 - t) * len, r); }, (350 + len * 0.8) * SPEED, pause, s.n, s.ci);
       prev = { curve, ci: s.ci };
     });
     let t = 300;
@@ -289,7 +280,7 @@ function start(host, labels) {
 
     const rnd = seeded(7), tan = new THREE.Vector3();
     CHARS.forEach((_, ci) => {
-      const strokes = segs.filter(s => s.n >= 0 && s.ci === ci), sum = strokes.reduce((a, s) => a + s.len, 0), next = PICTURES[ci](rnd);
+      const strokes = segs.filter(s => s.ci === ci), sum = strokes.reduce((a, s) => a + s.len, 0), next = PICTURES[ci](rnd);
       for (let k = 0; k < PER_CHAR; k++) {
         // Start: a random spot on one of this character's strokes (longer strokes get more).
         let pick = rnd() * sum, s = strokes[0];
@@ -305,7 +296,7 @@ function start(host, labels) {
   const cStroke = new THREE.Color(), cPic = new THREE.Color(), spot = new THREE.Vector3();
   function recolor() {
     const p = readPalette();
-    segs.forEach(s => s.mat.color.set(s.n < 0 ? p[5] : p[s.n % 6]));
+    segs.forEach(s => s.mat.color.set(p[s.n % 6]));
   }
 
   let w = 0, h = 0, vertical = null;
@@ -340,13 +331,13 @@ function start(host, labels) {
     head.visible = false;
     for (const s of segs) {
       const lin = clamp01((ms - s.start) / s.dur);
-      const p = s.n < 0 ? lin : 0.5 * lin + 0.5 * ease(lin);       // strokes ease a little; threads flick straight across
+      const p = 0.5 * lin + 0.5 * ease(lin);                         // strokes ease a little
       const last = Math.floor(p * s.rings), ink = 1 - ease(turn[s.ci] * 2.6);
       s.mesh.visible = last > 0 && ink > 0;
-      s.mat.opacity = s.n < 0 ? 0.6 * ink : ink;                   // threads stay faint
+      s.mat.opacity = ink;
       s.mesh.geometry.setDrawRange(0, last * RING * 6);
       if (p > 0 && p < 1) {
-        const x = p * s.rings, i = Math.min(s.rings - 1, Math.floor(x)), r = Math.max(THREAD, s.radiusAt(p));
+        const x = p * s.rings, i = Math.min(s.rings - 1, Math.floor(x)), r = s.radiusAt(p);
         head.position.lerpVectors(s.pts[i], s.pts[i + 1], x - i);
         head.scale.set(r, r, r * FLAT);
         head.material.color.copy(s.mat.color);
