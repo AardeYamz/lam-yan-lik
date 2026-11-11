@@ -27,5 +27,7 @@ svg.name .box{fill:var(--md-sys-color-surface-container);stroke:var(--md-sys-col
 .say{margin:0;font:400 1rem var(--yl-mono);letter-spacing:.08em;color:var(--md-sys-color-on-surface-variant)}
 .ctl{display:flex;gap:.75rem;flex-wrap:wrap;justify-content:center}
 
-.stage3d{width:100%;height:calc(100svh - 10rem);min-height:16rem}
+.stage3d{position:relative;overflow:hidden;width:100%;height:calc(100svh - 10rem);min-height:16rem}
 .stage3d canvas{display:block}
+/* forest / grace / force: Name3D.jsx places each word under its character and fades it in and out. */
+.meaning{position:absolute;left:0;top:0;opacity:0;pointer-events:none;font:400 1rem var(--yl-mono);letter-spacing:.3em;margin-right:-.3em;color:var(--md-sys-color-on-surface-variant)}
