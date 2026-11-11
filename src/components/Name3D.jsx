@@ -1,16 +1,16 @@
 // 林恩力 in 3D: the name is written, then each character turns into what it means.
 //
 // Writing. The printed outlines are not used. Each stroke is redrawn as a soft, matte ribbon along a smooth curve
-// through its median: heavy where the brush lands, thinning as it lifts, corners rounded off. Between strokes the brush
-// does not vanish: a hair-thin thread arcs up off the page to where the next stroke starts, so the whole name is one
-// continuous line, as in running script.
+// through its median: heavy where the brush lands, thinning as it lifts, corners rounded off. Within a character the
+// brush does not vanish: a hair-thin thread arcs up off the page to where the next stroke starts, so each character is
+// one continuous line, as in running script. Between characters the brush lifts, so the three stand apart.
 //
 // Meaning. Once written, each character breaks into soft particles that drift into a picture of its meaning:
 // 林 a forest of conifers in the wind, 恩 (grace) a lotus breathing on the water, 力 (force) a burst of energy pulsing outwards, each
 // with its word underneath.
 //
 // Fusing. The three pictures are then drawn into the middle, spiral through each other and settle as one thing: the
-// name again, as a red seal, the way a signed piece of calligraphy ends. The seal lifts away and the writing restarts. The name sways throughout; one sway takes
+// name again, as a red seal filling the screen, the way a signed piece of calligraphy ends. The seal lifts away and the writing restarts. The name sways throughout; one sway takes
 // exactly one loop, so the loop has no seam.
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -24,6 +24,8 @@ const HOLD = 1200, STAGGER = 450, MORPH = 1800, SHOW = 3600, FUSE = 2400, STAMP 
 const FOV = 30;
 const RING = 16, FLAT = 0.72;                   // points around a ribbon; how much it is pressed flat against the page
 const THREAD = 3;                               // radius of the thread between strokes
+const LIFT = 350;                               // ms the brush is off the page between characters
+const FILL = 0.9;                               // how much of the screen's height (or width) the seal fills
 const PER_CHAR = 1700;                          // particles per character
 
 function shapeFrom(d) {
@@ -156,6 +158,7 @@ const PICTURES = [forest, grace, force];
 
 // ---- The seal the three pictures fuse into: the name in a column inside a frame, in seal red. Returns one point per
 // particle (glyph units around the middle of the stage), shuffled so every picture feeds every part of the seal.
+// Laid out at this size, then scaled at run time to fill the screen (see resize()).
 const SEAL_RED = '#e0362c', SEAL = { size: 330, pitch: 350, w: 440, h: 1150 };
 function sealPoints(count, rnd) {
   const k = SEAL.size / CELL, pts = [], frame = Math.round(count * 0.17);
@@ -240,9 +243,9 @@ function start(host, labels) {
 
   const weight = weights(), span = 3 * CELL + 2 * GAP;
   const seal = sealPoints(COUNT, seeded(11)), sealRed = new THREE.Color(SEAL_RED);
-  let segs = [], parts = [], centres = [], end = 0, morphAt = 0, fuseAt = 0, leaveAt = 0, total = 1;
+  let segs = [], parts = [], centres = [], end = 0, morphAt = 0, fuseAt = 0, leaveAt = 0, total = 1, grow = 1;
 
-  // Lays the whole name out as one line (stroke, thread, stroke, thread, ... across all three characters), and gives
+  // Lays the name out as three lines (stroke, thread, stroke, ... within each character), and gives
   // every particle a place on a stroke to start from and a place in its character's picture to go to.
   function build(vertical) {
     segs.forEach(s => { content.remove(s.mesh); s.mesh.geometry.dispose(); s.mat.dispose(); });
@@ -257,7 +260,7 @@ function start(host, labels) {
       const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, transparent: true });   // matte: no highlights
       const r = ribbon(curve, len, radiusAt), mesh = new THREE.Mesh(r.geo, mat);
       content.add(mesh);
-      segs.push({ ...r, mesh, mat, curve, len, radiusAt, dur, n, ci });
+      segs.push({ ...r, mesh, mat, curve, len, radiusAt, dur, n, ci, pause: 0 });
     };
     let prev = null;
     STROKES.forEach((s, i) => {
@@ -265,7 +268,7 @@ function start(host, labels) {
       // Each stroke bows a little off the page and sits a hair above the one before, so crossings layer like ink.
       const curve = new THREE.CatmullRomCurve3(m.map((p, k) => place(s.ci, p, s.si * 6 + 28 * Math.sin(Math.PI * k / last))), false, 'centripetal');
       const len = curve.getLength();
-      if (prev) {
+      if (prev && prev.ci === s.ci) {
         // The thread: leaves along the last stroke's direction, arcs up, and lands along the next stroke's.
         const a = prev.curve.getPoint(1), b = curve.getPoint(0), d = a.distanceTo(b), lift = THREE.MathUtils.clamp(0.2 * d, 25, 150);
         const out = prev.curve.getTangent(1).multiplyScalar(0.25 * d).add(a).setZ(a.z + lift);
@@ -277,14 +280,14 @@ function start(host, labels) {
       const r0 = weight[i] * 0.56;
       const body = t => r0 * Math.max(0.42, 1 + 0.18 * Math.sin(Math.PI * t) - 0.55 * t ** 2.5);
       add(curve, len, t => { const r = body(t); return r * cap(t * len, r) * cap((1 - t) * len, r); }, (350 + len * 0.8) * SPEED, s.n, s.ci);
+      if (prev && prev.ci !== s.ci) segs[segs.length - 1].pause = LIFT;   // a new character: the brush lifts, no thread
       prev = { curve, ci: s.ci };
     });
     let t = 300;
-    segs.forEach(s => { s.start = t; t += s.dur; });
+    segs.forEach(s => { t += s.pause; s.start = t; t += s.dur; });
     end = t; morphAt = end + HOLD; fuseAt = morphAt + (CHARS.length - 1) * STAGGER + MORPH + SHOW; leaveAt = fuseAt + FUSE + STAMP; total = leaveAt + LEAVE + REST;
 
     const rnd = seeded(7), tan = new THREE.Vector3();
-    const grow = vertical ? 1.7 : 1;      // a tall, narrow screen has room for a bigger seal
     CHARS.forEach((_, ci) => {
       const strokes = segs.filter(s => s.n >= 0 && s.ci === ci), sum = strokes.reduce((a, s) => a + s.len, 0), next = PICTURES[ci](rnd);
       for (let k = 0; k < PER_CHAR; k++) {
@@ -294,7 +297,7 @@ function start(host, labels) {
         const u = rnd(), src = s.curve.getPointAt(u), r = s.radiusAt(u) * 0.85 * (rnd() * 2 - 1);
         s.curve.getTangentAt(u, tan);
         src.x += -tan.y * r; src.y += tan.x * r; src.z += s.radiusAt(u) * FLAT * 0.6;
-        parts.push({ ci, seg: s, src, delay: rnd(), swirl: rnd() * Math.PI * 2, pic: next(), seal: seal[parts.length].map(c => c * grow), sealSize: (9 + rnd() * 5) * grow });
+        parts.push({ ci, seg: s, src, delay: rnd(), swirl: rnd() * Math.PI * 2, pic: next(), seal: seal[parts.length], sealSize: 9 + rnd() * 5 });
       }
     });
   }
@@ -318,6 +321,9 @@ function start(host, labels) {
     const hw = v ? short : long, hh = v ? long : short;
     camera.position.set(0, 0, Math.max(hh / tan, hw / (tan * camera.aspect)) * 1.08);
     camera.updateProjectionMatrix();
+    // The seal fills the screen: as big as the visible height (or width, if that is tighter) allows.
+    const viewH = camera.position.z * tan, edge = 10;
+    grow = FILL * Math.min(viewH / ((SEAL.h / 2 + edge) / CELL), viewH * camera.aspect / ((SEAL.w / 2 + edge) / CELL));
     pMat.uniforms.uScale.value = h * renderer.getPixelRatio() / (2 * tan) / CELL;   // particle sizes are in glyph units
   }
 
@@ -354,7 +360,7 @@ function start(host, labels) {
         const m = turn[q.ci], fly = ease(clamp01(m * 1.3 - q.delay * 0.3)), o = k * 3;
         const alpha = q.pic.at(sec, spot);
         spot.add(centres[q.ci]);
-        const wob = 70 * Math.sin(Math.PI * fly), rise = 160 * gone * gone * (0.4 + q.delay);
+        const wob = 70 * Math.sin(Math.PI * fly), rise = 160 * grow * gone * gone * (0.4 + q.delay);
         let x = mix(q.src.x, spot.x, fly) + Math.cos(q.swirl) * wob, y = mix(q.src.y, spot.y, fly) + Math.sin(q.swirl) * wob, z = mix(q.src.z, spot.z, fly) + wob * 0.6;
         cStroke.copy(q.seg.mat.color).lerp(cPic.set(q.pic.color), fly);
         // Fusing: on the way to its place in the seal, each particle is pulled towards the middle and swept round it, so
@@ -362,13 +368,13 @@ function start(host, labels) {
         const fu = fusing > 0 ? ease(clamp01(fusing * 1.35 - q.delay * 0.35)) : 0;
         if (fu > 0) {
           const pull = 1 - 0.6 * Math.sin(Math.PI * fu), ang = 5 * fu * (1 - fu), c = Math.cos(ang), sn = Math.sin(ang);
-          const fx = mix(x, q.seal[0], fu) * pull, fy = mix(y, q.seal[1], fu) * pull;
+          const fx = mix(x, q.seal[0] * grow, fu) * pull, fy = mix(y, q.seal[1] * grow, fu) * pull;
           x = fx * c - fy * sn; y = fx * sn + fy * c; z = mix(z, 0, fu) + 90 * Math.sin(Math.PI * fu) * Math.sin(q.swirl);
           cStroke.lerp(sealRed, fu ** 3);
         }
         pPos[o] = x; pPos[o + 1] = y + rise; pPos[o + 2] = z;
         pCol[o] = cStroke.r; pCol[o + 1] = cStroke.g; pCol[o + 2] = cStroke.b;
-        pSize[k] = mix(mix(13, q.pic.size, fly), q.sealSize, fu);
+        pSize[k] = mix(mix(13, q.pic.size, fly), q.sealSize * grow, fu);
         pAlpha[k] = Math.min(1, m * 5) * mix(mix(1, alpha, fly), 1, fu) * (1 - ease(gone));
       });
       for (const a of ['position', 'aColor', 'aSize', 'aAlpha']) pGeo.attributes[a].needsUpdate = true;
@@ -418,7 +424,7 @@ export default function Name3D({ fallback = null }) {
   }, []);
   if (failed) return fallback;
   return (
-    <div className="stage3d" ref={host} role="img" aria-label="林恩力 written in one continuous line, then each character becoming its meaning (forest, grace, force), which fuse into a red seal of the name">
+    <div className="stage3d" ref={host} role="img" aria-label="林恩力 written stroke by stroke, then each character becoming its meaning (forest, grace, force), which fuse into a red seal of the name">
       {MEANINGS.map(word => <span key={word} className="meaning" aria-hidden="true">{word}</span>)}
     </div>
   );
