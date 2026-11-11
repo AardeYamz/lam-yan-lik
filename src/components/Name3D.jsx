@@ -7,7 +7,10 @@
 //
 // Meaning. Once written, each character breaks into soft particles that drift into a picture of its meaning:
 // 林 a forest of conifers in the wind, 恩 (grace) a lotus breathing on the water, 力 (force) a burst of energy pulsing outwards, each
-// with its word underneath. Then they lift away and the writing starts again. The name sways throughout; one sway takes
+// with its word underneath.
+//
+// Fusing. The three pictures are then drawn into the middle, spiral through each other and settle as one thing: the
+// name again, as a red seal, the way a signed piece of calligraphy ends. The seal lifts away and the writing restarts. The name sways throughout; one sway takes
 // exactly one loop, so the loop has no seam.
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -17,7 +20,7 @@ const MEANINGS = ['forest', 'grace', 'force'];
 const GAP = 60, MID_Y = 388;                    // glyph units; the glyph box runs from y -124 to 900
 const TILT = [4, -2, 3];                        // degrees per character, the same loose hand as the 2D name
 const SPEED = 0.6;                              // writing speed (smaller is faster)
-const HOLD = 1200, STAGGER = 450, MORPH = 1800, SHOW = 3800, LEAVE = 1300, REST = 400;   // ms
+const HOLD = 1200, STAGGER = 450, MORPH = 1800, SHOW = 3600, FUSE = 2400, STAMP = 2200, LEAVE = 1300, REST = 400;   // ms
 const FOV = 30;
 const RING = 16, FLAT = 0.72;                   // points around a ribbon; how much it is pressed flat against the page
 const THREAD = 3;                               // radius of the thread between strokes
@@ -151,6 +154,39 @@ function force(rnd) {
 }
 const PICTURES = [forest, grace, force];
 
+// ---- The seal the three pictures fuse into: the name in a column inside a frame, in seal red. Returns one point per
+// particle (glyph units around the middle of the stage), shuffled so every picture feeds every part of the seal.
+const SEAL_RED = '#e0362c', SEAL = { size: 330, pitch: 350, w: 440, h: 1150 };
+function sealPoints(count, rnd) {
+  const k = SEAL.size / CELL, pts = [], frame = Math.round(count * 0.17);
+  for (let i = 0; i < frame; i++) {
+    // A point on the frame's outline, a few units thick.
+    const d = rnd() * 2 * (SEAL.w + SEAL.h), t = (rnd() - 0.5) * 14, hw = SEAL.w / 2 + t, hh = SEAL.h / 2 + t;
+    pts.push(d < SEAL.w ? [d - SEAL.w / 2, hh] : d < 2 * SEAL.w ? [d - 1.5 * SEAL.w, -hh] : d < 2 * SEAL.w + SEAL.h ? [hw, d - 2 * SEAL.w - SEAL.h / 2] : [-hw, d - 2 * SEAL.w - 1.5 * SEAL.h]);
+  }
+  // The rest fill the printed strokes of the three characters, evenly by area.
+  const tris = [];
+  let area = 0;
+  STROKES.forEach(s => {
+    const c = shapeFrom(s.d).getPoints(6);
+    if (c.length > 1 && c[0].equals(c[c.length - 1])) c.pop();
+    for (const [a, b, d] of THREE.ShapeUtils.triangulateShape(c, [])) {
+      const A = c[a], B = c[b], C = c[d], ar = Math.abs((B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y)) / 2;
+      tris.push({ A, B, C, ar, row: (1 - s.ci) * SEAL.pitch }); area += ar;
+    }
+  });
+  while (pts.length < count) {
+    let pick = rnd() * area, t = tris[0];
+    for (const c of tris) { t = c; pick -= c.ar; if (pick <= 0) break; }
+    let u = rnd(), v = rnd();
+    if (u + v > 1) { u = 1 - u; v = 1 - v; }
+    const x = t.A.x + (t.B.x - t.A.x) * u + (t.C.x - t.A.x) * v, y = t.A.y + (t.B.y - t.A.y) * u + (t.C.y - t.A.y) * v;
+    pts.push([(x - CELL / 2) * k, (y - MID_Y) * k + t.row]);
+  }
+  for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
+  return pts;
+}
+
 const POINT_VERT = `
 attribute float aSize; attribute float aAlpha; attribute vec3 aColor;
 uniform float uScale; varying float vAlpha; varying vec3 vColor;
@@ -203,7 +239,8 @@ function start(host, labels) {
   points.frustumCulled = false; points.visible = false; content.add(points);
 
   const weight = weights(), span = 3 * CELL + 2 * GAP;
-  let segs = [], parts = [], centres = [], end = 0, morphAt = 0, leaveAt = 0, total = 1;
+  const seal = sealPoints(COUNT, seeded(11)), sealRed = new THREE.Color(SEAL_RED);
+  let segs = [], parts = [], centres = [], end = 0, morphAt = 0, fuseAt = 0, leaveAt = 0, total = 1;
 
   // Lays the whole name out as one line (stroke, thread, stroke, thread, ... across all three characters), and gives
   // every particle a place on a stroke to start from and a place in its character's picture to go to.
@@ -244,9 +281,10 @@ function start(host, labels) {
     });
     let t = 300;
     segs.forEach(s => { s.start = t; t += s.dur; });
-    end = t; morphAt = end + HOLD; leaveAt = morphAt + (CHARS.length - 1) * STAGGER + MORPH + SHOW; total = leaveAt + LEAVE + REST;
+    end = t; morphAt = end + HOLD; fuseAt = morphAt + (CHARS.length - 1) * STAGGER + MORPH + SHOW; leaveAt = fuseAt + FUSE + STAMP; total = leaveAt + LEAVE + REST;
 
     const rnd = seeded(7), tan = new THREE.Vector3();
+    const grow = vertical ? 1.7 : 1;      // a tall, narrow screen has room for a bigger seal
     CHARS.forEach((_, ci) => {
       const strokes = segs.filter(s => s.n >= 0 && s.ci === ci), sum = strokes.reduce((a, s) => a + s.len, 0), next = PICTURES[ci](rnd);
       for (let k = 0; k < PER_CHAR; k++) {
@@ -256,7 +294,7 @@ function start(host, labels) {
         const u = rnd(), src = s.curve.getPointAt(u), r = s.radiusAt(u) * 0.85 * (rnd() * 2 - 1);
         s.curve.getTangentAt(u, tan);
         src.x += -tan.y * r; src.y += tan.x * r; src.z += s.radiusAt(u) * FLAT * 0.6;
-        parts.push({ ci, seg: s, src, delay: rnd(), swirl: rnd() * Math.PI * 2, pic: next() });
+        parts.push({ ci, seg: s, src, delay: rnd(), swirl: rnd() * Math.PI * 2, pic: next(), seal: seal[parts.length].map(c => c * grow), sealSize: (9 + rnd() * 5) * grow });
       }
     });
   }
@@ -291,7 +329,7 @@ function start(host, labels) {
 
     // How far each character has turned into its picture (0..1), and how far the pictures have lifted away.
     const turn = CHARS.map((_, ci) => clamp01((ms - morphAt - ci * STAGGER) / MORPH)), gone = clamp01((ms - leaveAt) / LEAVE);
-    const sec = (ms - morphAt) / 1000;
+    const sec = (ms - morphAt) / 1000, fusing = clamp01((ms - fuseAt) / FUSE);
 
     head.visible = false;
     for (const s of segs) {
@@ -317,13 +355,21 @@ function start(host, labels) {
         const alpha = q.pic.at(sec, spot);
         spot.add(centres[q.ci]);
         const wob = 70 * Math.sin(Math.PI * fly), rise = 160 * gone * gone * (0.4 + q.delay);
-        pPos[o] = mix(q.src.x, spot.x, fly) + Math.cos(q.swirl) * wob;
-        pPos[o + 1] = mix(q.src.y, spot.y, fly) + Math.sin(q.swirl) * wob + rise;
-        pPos[o + 2] = mix(q.src.z, spot.z, fly) + wob * 0.6;
+        let x = mix(q.src.x, spot.x, fly) + Math.cos(q.swirl) * wob, y = mix(q.src.y, spot.y, fly) + Math.sin(q.swirl) * wob, z = mix(q.src.z, spot.z, fly) + wob * 0.6;
         cStroke.copy(q.seg.mat.color).lerp(cPic.set(q.pic.color), fly);
+        // Fusing: on the way to its place in the seal, each particle is pulled towards the middle and swept round it, so
+        // the three pictures pass through each other; it takes the seal's red only as it settles.
+        const fu = fusing > 0 ? ease(clamp01(fusing * 1.35 - q.delay * 0.35)) : 0;
+        if (fu > 0) {
+          const pull = 1 - 0.6 * Math.sin(Math.PI * fu), ang = 5 * fu * (1 - fu), c = Math.cos(ang), sn = Math.sin(ang);
+          const fx = mix(x, q.seal[0], fu) * pull, fy = mix(y, q.seal[1], fu) * pull;
+          x = fx * c - fy * sn; y = fx * sn + fy * c; z = mix(z, 0, fu) + 90 * Math.sin(Math.PI * fu) * Math.sin(q.swirl);
+          cStroke.lerp(sealRed, fu ** 3);
+        }
+        pPos[o] = x; pPos[o + 1] = y + rise; pPos[o + 2] = z;
         pCol[o] = cStroke.r; pCol[o + 1] = cStroke.g; pCol[o + 2] = cStroke.b;
-        pSize[k] = mix(13, q.pic.size, fly);
-        pAlpha[k] = Math.min(1, m * 5) * mix(1, alpha, fly) * (1 - ease(gone));
+        pSize[k] = mix(mix(13, q.pic.size, fly), q.sealSize, fu);
+        pAlpha[k] = Math.min(1, m * 5) * mix(mix(1, alpha, fly), 1, fu) * (1 - ease(gone));
       });
       for (const a of ['position', 'aColor', 'aSize', 'aAlpha']) pGeo.attributes[a].needsUpdate = true;
     }
@@ -333,7 +379,7 @@ function start(host, labels) {
       spot.copy(centres[ci]).setY(centres[ci].y - 500);
       content.localToWorld(spot).project(camera);
       el.style.transform = `translate(${((spot.x + 1) / 2 * w).toFixed(1)}px, ${((1 - spot.y) / 2 * h).toFixed(1)}px) translate(-50%, 0)`;
-      el.style.opacity = still ? 1 : (ease(clamp01(turn[ci] * 1.6 - 0.5)) * (1 - ease(gone))).toFixed(3);
+      el.style.opacity = still ? 1 : (ease(clamp01(turn[ci] * 1.6 - 0.5)) * (1 - ease(fusing * 3))).toFixed(3);
     });
     renderer.render(scene, camera);
   }
@@ -372,7 +418,7 @@ export default function Name3D({ fallback = null }) {
   }, []);
   if (failed) return fallback;
   return (
-    <div className="stage3d" ref={host} role="img" aria-label="林恩力 written in one continuous line, then each character becoming its meaning: forest, grace, force">
+    <div className="stage3d" ref={host} role="img" aria-label="林恩力 written in one continuous line, then each character becoming its meaning (forest, grace, force), which fuse into a red seal of the name">
       {MEANINGS.map(word => <span key={word} className="meaning" aria-hidden="true">{word}</span>)}
     </div>
   );
