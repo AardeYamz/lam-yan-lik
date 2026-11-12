@@ -10,10 +10,14 @@ svg.name .stroke{stroke:var(--c0)}
 svg.name .c1{stroke:var(--c1)}svg.name .c2{stroke:var(--c2)}svg.name .c3{stroke:var(--c3)}svg.name .c4{stroke:var(--c4)}svg.name .c5{stroke:var(--c5)}
 svg.name .box{fill:var(--md-sys-color-surface-container);stroke:var(--md-sys-color-outline);stroke-width:4}
 
-.home svg.name{width:min(96vw,1200px);overflow:visible;filter:drop-shadow(0 .4rem 1.2rem var(--color-orange-opacity))}
+/* The glow under the name: the accent at 7 to 9%. This page's own (the theme has no token for it), one value per mode. */
+:root{--name-glow:rgba(255,165,0,.07)}
+:root[data-theme="light"]{--name-glow:rgba(217,114,12,.08)}
+:root[data-theme="dark"]{--name-glow:rgba(255,176,32,.09)}
+.home svg.name{width:min(96vw,1200px);overflow:visible;filter:drop-shadow(0 .4rem 1.2rem var(--name-glow))}
 .home svg.name.v{width:auto;height:calc(100svh - 11rem);max-width:96vw}
 .links{position:fixed;left:50%;bottom:max(1.5rem,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;display:flex;gap:.75rem;white-space:nowrap}
-.links .yl-btn{background:var(--md-sys-color-background)}
+.links .yl-btn{background:var(--md-sys-color-surface)}
 /* 2D / 3D: two buttons joined into one control; the pressed one is filled. */
 .seg{display:flex}
 .seg .yl-btn{border-radius:0;min-width:3.25rem}
