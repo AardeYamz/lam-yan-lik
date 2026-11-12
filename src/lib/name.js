@@ -35,6 +35,8 @@ export function strokePlan(lens, speed = 1) {
 
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
-// One color per stroke, cycling through the theme: the name gradient's three colors, then three slates.
-export const readPalette = () => [...(css('--name-gradient').match(/#[0-9a-f]{3,8}/gi) || []),
-  css('--color-lightest-slate'), css('--color-light-slate'), css('--color-slate')];
+// One color per stroke, cycling through the theme: the name gradient's three colors, then the three inks
+// (on-surface, secondary, on-surface-variant). The gradient is --yl-color-name-gradient; theme versions before the
+// token condensing call it --name-gradient, so that is the fallback until theme.json pins a version with the new name.
+export const readPalette = () => [...((css('--yl-color-name-gradient') || css('--name-gradient')).match(/#[0-9a-f]{3,8}/gi) || []),
+  css('--md-sys-color-on-surface'), css('--md-sys-color-secondary'), css('--md-sys-color-on-surface-variant')];

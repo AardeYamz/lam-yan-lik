@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   sync:
-    runs-on: ubuntu-26.04
+    runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
+    timeout-minutes: 15
     permissions:
       contents: write   # pushes the merge commit to the PR branch
       pull-requests: write   # comments on a PR that conflicts
