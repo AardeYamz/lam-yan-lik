@@ -18,6 +18,7 @@ export default function NameSvg({ viewBox, label, vertical = false, boxes = fals
   useLayoutEffect(() => {
     const lens = lines.current.map(l => l.getTotalLength());
     lines.current.forEach((l, i) => { l.style.strokeDasharray = `${lens[i]} ${lens[i] + 10}`; });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { anims.current = []; return; }   // reduced motion: show the finished name, no animation
     const { plan, end } = strokePlan(lens, speed);
     const total = end + hold + fade, o = ms => ms / total;
     anims.current = plan.map(({ start, dur }, i) => {
