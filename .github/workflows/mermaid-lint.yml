@@ -17,7 +17,7 @@ jobs:
     runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: AardeYamz/personal-domain-devops/mermaid-lint@v1
+      - uses: AardeYamz/personal-domain-devops/mermaid-lint@4da582b0c5ee293121988e19d6c67c74c628e46f # v1 (no releases; tag commit)

@@ -13,7 +13,7 @@ tmp="${RUNNER_TEMP:-$(mktemp -d)}"
 node tools/build.js --site
 test -f site/index.html
 
-prs="${PREVIEW_PRS:-$(gh pr list --state open --json number --jq '.[].number')}"
+prs="${PREVIEW_PRS:-$(gh pr list --state open --limit 1000 --json number --jq '.[].number')}"
 for n in $prs; do
   git fetch --quiet origin "pull/$n/head"
   sha=$(git rev-parse --short FETCH_HEAD)
