@@ -1,7 +1,7 @@
 {
-  "version": "v2026-11-09-1940",
+  "version": "v2026-11-17-0225",
   "files": {
-    "yl-theme.css": "9ced2d460df2ab57835e64455ddadbc7fd06e4a7e032f94533c5f952c2535752",
-    "yl-theme.js": "d5b587039d049e62bff2b92a0ac0ebe299260590a110054423ed3070c2909a73"
+    "yl-theme.css": "13b410b754fdbb508405337051b1422a7ef6b9cfbf33f29dd5626f83f52a92ce",
+    "yl-theme.js": "5d76284d7c5122dd0113411e6ef2f4f7016e6ef5253f10e7bbfdfe49662fd696"
   }
 }
