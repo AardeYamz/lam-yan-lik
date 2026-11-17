@@ -1,6 +1,6 @@
 // 林恩力 in 3D: the name is written, then each character turns into what it means.
 //
-// Writing. The printed outlines are not used. Each stroke is redrawn as a soft, matte ribbon along a smooth curve
+// Writing. The printed outlines are not used. Each stroke is redrawn as a ribbon of tinted glass along a smooth curve
 // through its median: heavy where the brush lands, thinning as it lifts, corners rounded off. Between strokes the brush
 // lifts off the page for a moment (longer between characters); nothing joins one stroke to the next.
 //
@@ -13,6 +13,7 @@
 // exactly one loop, so the loop has no seam.
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CELL, CHARS, STROKES, medianLengths, readPalette } from '../lib/name.js';
 
 const MEANINGS = ['forest', 'grace', 'force'];
@@ -25,6 +26,13 @@ const RING = 16, FLAT = 0.72;                   // points around a ribbon; how m
 const LIFT = 350;                               // ms the brush is off the page between characters
 const FILL = 0.9;                               // how much of the screen's height (or width) the seal fills
 const PER_CHAR = 1700;                          // particles per character
+
+// Glass: light passes through the ribbon (tinted by the stroke's color) and a soft studio room is reflected in its
+// clear-coated surface, strongest at the edges. thickness is in glyph units, so thick strokes bend the light more.
+const glass = () => new THREE.MeshPhysicalMaterial({
+  metalness: 0, roughness: 0.1, transmission: 1, thickness: 120, ior: 1.5, dispersion: 2,
+  clearcoat: 1, clearcoatRoughness: 0.04, specularIntensity: 1, envMapIntensity: 1.3, emissiveIntensity: 0.32, iridescence: 0.6, iridescenceIOR: 1.3, transparent: true,
+});
 
 function shapeFrom(d) {
   const shape = new THREE.Shape(), tok = d.match(/[MLQCZ]|-?\d+(?:\.\d+)?/g);
@@ -207,11 +215,17 @@ void main() {
 }`;
 
 function start(host, labels) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   host.prepend(renderer.domElement);
+  // Opaque, in the page's own background color: glass needs something solid behind it to let through.
+  const backdrop = () => renderer.setClearColor(new THREE.Color(getComputedStyle(document.body).backgroundColor), 1);
+  backdrop();
 
   const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(room, 0.04).texture;   // what the glass reflects
+  room.dispose(); pmrem.dispose();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
   // Soft light: mostly even sky light, a gentle key from the upper left and a faint fill, so the ribbons shade without glare.
   scene.add(new THREE.HemisphereLight(0xffffff, 0xa9b0c4, 2.1));
@@ -224,7 +238,7 @@ function start(host, labels) {
   pivot.add(content); scene.add(pivot);
 
   // The brush tip while writing: a bead that closes the open end of the ribbon.
-  const head = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }));
+  const head = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), glass());
   head.visible = false; content.add(head);
 
   // The particles of all three characters, in one draw.
@@ -255,7 +269,7 @@ function start(host, labels) {
       return new THREE.Vector3(centres[ci].x + dx * Math.cos(a) - dy * Math.sin(a), centres[ci].y + dx * Math.sin(a) + dy * Math.cos(a), z);
     };
     const add = (curve, len, radiusAt, dur, pause, n, ci) => {
-      const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, transparent: true });   // matte: no highlights
+      const mat = glass();
       const r = ribbon(curve, len, radiusAt), mesh = new THREE.Mesh(r.geo, mat);
       content.add(mesh);
       segs.push({ ...r, mesh, mat, curve, len, radiusAt, dur, pause, n, ci });
@@ -296,7 +310,7 @@ function start(host, labels) {
   const cStroke = new THREE.Color(), cPic = new THREE.Color(), spot = new THREE.Vector3();
   function recolor() {
     const p = readPalette();
-    segs.forEach(s => s.mat.color.set(p[s.n % 6]));
+    segs.forEach(s => { s.mat.color.set(p[s.n % 6]); s.mat.emissive.copy(s.mat.color); });   // a faint glow of its own color
   }
 
   let w = 0, h = 0, vertical = null;
@@ -340,7 +354,7 @@ function start(host, labels) {
         const x = p * s.rings, i = Math.min(s.rings - 1, Math.floor(x)), r = s.radiusAt(p);
         head.position.lerpVectors(s.pts[i], s.pts[i + 1], x - i);
         head.scale.set(r, r, r * FLAT);
-        head.material.color.copy(s.mat.color);
+        head.material.color.copy(s.mat.color); head.material.emissive.copy(s.mat.color);
         head.visible = true;
       }
     }
@@ -391,7 +405,7 @@ function start(host, labels) {
   resize();
   const ro = new ResizeObserver(() => { resize(); tick(); });
   ro.observe(host);
-  const onTheme = () => { recolor(); tick(); };
+  const onTheme = () => { backdrop(); recolor(); tick(); };
   window.addEventListener('yl-themechange', onTheme);
   if (still) tick(); else loop();
 
@@ -400,7 +414,7 @@ function start(host, labels) {
     ro.disconnect();
     window.removeEventListener('yl-themechange', onTheme);
     segs.forEach(s => { s.mesh.geometry.dispose(); s.mat.dispose(); });
-    head.geometry.dispose(); head.material.dispose(); pGeo.dispose(); pMat.dispose();
+    head.geometry.dispose(); head.material.dispose(); pGeo.dispose(); pMat.dispose(); scene.environment.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   };
