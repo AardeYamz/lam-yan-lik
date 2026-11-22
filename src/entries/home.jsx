@@ -36,6 +36,7 @@ function Home() {
           ))}
         </div>
         <a className="yl-btn" href="stroke-order/">Stroke order &rarr;</a>
+        <a className="yl-btn" href="copy/">Copy name</a>
       </nav>
     </main>
   );
