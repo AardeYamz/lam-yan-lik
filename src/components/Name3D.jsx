@@ -14,7 +14,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { CELL, CHARS, STROKES, medianLengths, readPalette } from '../lib/name.js';
+import { CELL, CHARS, STROKES, medianLengths, readAccent, readPalette } from '../lib/name.js';
 
 const MEANINGS = ['forest', 'grace', 'force'];
 const GAP = 60, MID_Y = 388;                    // glyph units; the glyph box runs from y -124 to 900
@@ -162,10 +162,10 @@ function force(rnd) {
 }
 const PICTURES = [forest, grace, force];
 
-// ---- The seal the three pictures fuse into: the name in a column inside a frame, in seal red. Returns one point per
-// particle (glyph units around the middle of the stage), shuffled so every picture feeds every part of the seal.
+// ---- The seal the three pictures fuse into: the name in a column inside a frame, in the theme's orange. Returns one
+// point per particle (glyph units around the middle of the stage), shuffled so every picture feeds every part of the seal.
 // Laid out at this size, then scaled at run time to fill the screen (see resize()).
-const SEAL_RED = '#e0362c', SEAL = { size: 330, pitch: 350, w: 440, h: 1150 };
+const SEAL_FALLBACK = '#ffa500', SEAL = { size: 330, pitch: 350, w: 440, h: 1150 };
 function sealPoints(count, rnd) {
   const k = SEAL.size / CELL, pts = [], frame = Math.round(count * 0.17);
   for (let i = 0; i < frame; i++) {
@@ -254,7 +254,7 @@ function start(host, labels) {
   points.frustumCulled = false; points.visible = false; content.add(points);
 
   const weight = weights(), span = 3 * CELL + 2 * GAP;
-  const seal = sealPoints(COUNT, seeded(11)), sealRed = new THREE.Color(SEAL_RED);
+  const seal = sealPoints(COUNT, seeded(11)), sealColor = new THREE.Color();
   let segs = [], parts = [], centres = [], end = 0, morphAt = 0, fuseAt = 0, leaveAt = 0, total = 1, grow = 1;
 
   // Lays the strokes of the name out in writing order, and gives
@@ -310,6 +310,7 @@ function start(host, labels) {
   const cStroke = new THREE.Color(), cPic = new THREE.Color(), spot = new THREE.Vector3();
   function recolor() {
     const p = readPalette();
+    sealColor.set(readAccent() || SEAL_FALLBACK);                                              // the seal, in the theme's orange
     segs.forEach(s => { s.mat.color.set(p[s.n % 6]); s.mat.emissive.copy(s.mat.color); });   // a faint glow of its own color
   }
 
@@ -369,13 +370,13 @@ function start(host, labels) {
         let x = mix(q.src.x, spot.x, fly) + Math.cos(q.swirl) * wob, y = mix(q.src.y, spot.y, fly) + Math.sin(q.swirl) * wob, z = mix(q.src.z, spot.z, fly) + wob * 0.6;
         cStroke.copy(q.seg.mat.color).lerp(cPic.set(q.pic.color), fly);
         // Fusing: on the way to its place in the seal, each particle is pulled towards the middle and swept round it, so
-        // the three pictures pass through each other; it takes the seal's red only as it settles.
+        // the three pictures pass through each other; it takes the seal's orange only as it settles.
         const fu = fusing > 0 ? ease(clamp01(fusing * 1.35 - q.delay * 0.35)) : 0;
         if (fu > 0) {
           const pull = 1 - 0.6 * Math.sin(Math.PI * fu), ang = 5 * fu * (1 - fu), c = Math.cos(ang), sn = Math.sin(ang);
           const fx = mix(x, q.seal[0] * grow, fu) * pull, fy = mix(y, q.seal[1] * grow, fu) * pull;
           x = fx * c - fy * sn; y = fx * sn + fy * c; z = mix(z, 0, fu) + 90 * Math.sin(Math.PI * fu) * Math.sin(q.swirl);
-          cStroke.lerp(sealRed, fu ** 3);
+          cStroke.lerp(sealColor, fu ** 3);
         }
         pPos[o] = x; pPos[o + 1] = y + rise; pPos[o + 2] = z;
         pCol[o] = cStroke.r; pCol[o + 1] = cStroke.g; pCol[o + 2] = cStroke.b;
