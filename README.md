@@ -1,26 +1,47 @@
 # lam-yan-lik
 
-林恩力 (Lam Yan Lik) written stroke by stroke, live at https://林恩力.yannislam.org (`xn--tfr143asrf.yannislam.org`). https://cn.yannislam.org redirects here (a Single Redirect in the personal-dns repo); zh.yannislam.org is kept free for a translation. Public, no Cloudflare Access.
+林恩力 (Lam Yan Lik) written stroke by stroke, live at https://林恩力.yannislam.org (`xn--tfr143asrf.yannislam.org`). Public, no Cloudflare Access. `cn.yannislam.org` redirects here; `zh.yannislam.org` is kept free for a translation.
+
+- `/`: the name in 3D (written, then turning into forest, grace and force), with a 2D / 3D toggle; 2D is the hand-written name looping in per-stroke theme colors.
+- `/stroke-order/`: the large looping stroke-order animation, with Pause.
+- `/copy/`: the name as selectable text (中文, Lam Yan Lik, Yannis Lam) with Copy buttons.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    stroke["stroke-data.json<br/>hanzi-writer-data"] --> lib["src/lib/<br/>name.js, hooks.js"]
+    lib --> svg["NameSvg.jsx<br/>2D"] & three["Name3D.jsx<br/>three.js, lazy"]
+    svg & three --> entries["src/entries/<br/>home, stroke-order, copy"]
+    pages["src/pages/<br/>HTML shell per route"] --> vite["Vite build<br/>tools/build.js"]
+    entries --> vite
+    theme["theme.json<br/>pinned yl-theme"] --> vite
+    vite --> site["site/<br/>main + pr-N previews"]
+    site --> worker["Cloudflare Worker<br/>static assets, custom domain"]
+```
+
+Where the architecture is: the table below.
 
 | Path | What |
 |---|---|
-| `src/pages/` | one HTML shell per route (`/`, `/stroke-order/`, `/copy/`): the theme header as plain HTML, and a `#root` its React entry mounts into |
-| `src/entries/home.jsx` | the home page: the name in 3D (written, then turning into forest, grace and force), with a 2D / 3D toggle (remembered in `localStorage`); 2D is the loose, hand-written name looping in per-stroke theme colors. three.js is loaded only for the 3D view |
-| `src/entries/stroke-order.jsx` | `/stroke-order/`: the large, looping stroke-order animation, with Pause |
-| `src/entries/copy.jsx` | `/copy/`: the name as selectable text (中文, Lam Yan Lik, Yannis Lam), each with a Copy button |
-| `src/components/NameSvg.jsx` | the 2D name: one colored SVG path per stroke, revealed by animating a dash along its median |
-| `src/components/Name3D.jsx` | the 3D name (three.js). The name is written stroke by stroke: each stroke a ribbon of tinted glass (transmission, clear coat and a reflected studio room) along a smoothed median, with the brush lifting between strokes (nothing joins them). Then each character breaks into particles that form its meaning (林 a forest, 恩 grace as a lotus, 力 force as a burst), with the word under it. The three pictures then spiral together and fuse into a seal of the name in the theme's orange that fills the screen, then lifts away before the loop starts again. Shows the 2D name without WebGL, and holds still under `prefers-reduced-motion` |
-| `src/lib/name.js`, `src/lib/hooks.js` | stroke list, timing and palette shared by both; the media-query and theme-palette hooks |
-| `src/app.css` | page styles on top of the theme |
-| `src/stroke-data.json` | stroke data for 林, 恩, 力 (hanzi-writer-data 2.0.1) |
-| `theme.json`, `tools/theme.js` | the shared theme, pinned and hash-checked; `node tools/theme.js --bump` takes the newest version |
-| `vite.config.mjs`, `package.json` | React 19 + Vite; the build inlines the pinned theme into every page and uses relative asset paths, so it also works under `/pr-<number>/` |
-| `tools/build.js` | `node tools/build.js --site` (or `npm run build`) runs Vite into `dist/` and stages `site/`; runs `npm ci` first when `node_modules` is missing. `npm run dev` serves the pages with hot reload |
-| `tools/check.js` | checks the built pages: the theme script parses, the React root is there, every referenced asset exists |
-| `tools/stage-previews.sh` | CI: stages `site/` with main and every open PR at `/pr-<number>/`, and a `_redirects` that sends the link of every closed or merged PR to the home page |
-| `wrangler.jsonc` | Cloudflare Worker (static assets) on a custom domain |
-| `original.html` | the first, unthemed version (uses Hanzi Writer), kept as a backup |
+| `src/pages/`, `src/entries/` | one HTML shell and one React entry per route |
+| `src/components/` | `NameSvg.jsx` (2D, dash-animated strokes) and `Name3D.jsx` (three.js glass ribbons, then particles, then a red seal) |
+| `src/lib/`, `src/stroke-data.json` | stroke list, timing, palette, hooks; data for 林 恩 力 |
+| `theme.json`, `tools/theme.js` | the shared theme, pinned and hash-checked |
+| `tools/build.js`, `tools/check.js` | `npm run build` (Vite into `dist/`, stages `site/`) and a post-build check |
+| `tools/stage-previews.sh` | CI: main plus every open PR at `/pr-<number>/` |
+| `wrangler.jsonc` | Worker (static assets) on the custom domain |
+| `docs/` | [manual deploy](docs/manual-deploy.md), audit findings |
 
-Every open PR is previewed at `https://xn--tfr143asrf.yannislam.org/pr-<number>/` (public, `noindex`; short form `https://cn.yannisl.am/pr-<number>/`, which redirects); the deploy comments the short link on the PR once it is live, and closing the PR removes it. `.github/workflows/sync-prs.yml` merges `main` into every open PR branch after each push to `main` (a conflict is reported on the PR) and then republishes the previews. `tools/stage-previews.sh` builds main and every open PR (each with its own `tools/build.js`) into `site/`.
+## Related repos
 
-Every push to `main` builds and deploys through `.github/workflows/deploy.yml`; PRs only build. When Actions cannot run, deploy by hand: see [docs/manual-deploy.md](docs/manual-deploy.md). The repo needs the secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, plus DNS: Edit and Zone: Read on yannislam.org for the custom domain) and `CLOUDFLARE_ACCOUNT_ID`.
+| Repo | Relationship |
+|---|---|
+| [yl-theme](https://github.com/AardeYamz/yl-theme) | The pinned theme |
+| [personal-dns](https://github.com/AardeYamz/personal-dns) | Owns the domain and the `cn.` redirect |
+| [workflows](https://github.com/AardeYamz/workflows) | Shared CI (diagram lint, PR sync) |
+| [v3.yannislam.org](https://github.com/AardeYamz/v3.yannislam.org) | The main site this name belongs to |
+
+## Develop and deploy
+
+`npm run dev` serves with hot reload; `npm run build` builds. Every open PR is previewed at `https://xn--tfr143asrf.yannislam.org/pr-<number>/` (public, `noindex`); pushes to `main` deploy through `.github/workflows/deploy.yml`. Needs the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. When Actions can't run, see [docs/manual-deploy.md](docs/manual-deploy.md).
