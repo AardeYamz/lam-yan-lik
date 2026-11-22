@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const dist = path.join(__dirname, '../dist');
-for (const p of ['index.html', 'stroke-order/index.html']) {
+for (const p of ['index.html', 'stroke-order/index.html', 'copy/index.html']) {
   const html = fs.readFileSync(path.join(dist, p), 'utf8');
   let inline = 0, assets = 0;
   for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) { new Function(m[1]); inline++; }

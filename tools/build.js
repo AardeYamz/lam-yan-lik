@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the React pages (src/pages/, src/entries/) with Vite, the pinned theme inlined into every page.
 //
-//   node tools/build.js            writes dist/ (index.html, stroke-order/index.html, assets/)
+//   node tools/build.js            writes dist/ (index.html, stroke-order/index.html, copy/index.html, assets/)
 //   node tools/build.js --site     also stages site/ (what the Worker uploads) with a _headers file
 //
 // The theme files come from tools/theme.js (pinned in theme.json, SHA-256 checked); vite.config.mjs inlines them.
@@ -12,7 +12,7 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 const root = path.resolve(__dirname, '..');
-const PAGES = ['index.html', 'stroke-order/index.html'];
+const PAGES = ['index.html', 'stroke-order/index.html', 'copy/index.html'];
 
 if (!fs.existsSync(path.join(root, 'node_modules/vite'))) execSync('npm ci --no-audit --no-fund', { cwd: root, stdio: 'inherit' });
 
