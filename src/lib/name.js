@@ -40,3 +40,6 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 // token condensing call it --name-gradient, so that is the fallback until theme.json pins a version with the new name.
 export const readPalette = () => [...((css('--yl-color-name-gradient') || css('--name-gradient')).match(/#[0-9a-f]{3,8}/gi) || []),
   css('--md-sys-color-on-surface'), css('--md-sys-color-secondary'), css('--md-sys-color-on-surface-variant')];
+
+// The theme's orange (its primary color; --color-orange is an older alias for it), which the 3D seal takes.
+export const readAccent = () => css('--md-sys-color-primary');
