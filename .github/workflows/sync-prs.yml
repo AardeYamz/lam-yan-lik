@@ -1,68 +1,27 @@
 name: Merge main into PRs
 
+# After every push to main, merges main into each open PR branch that is behind it, using the shared workflow in
+# AardeYamz/workflows (see its header: conflict comments, skipped fork, Dependabot and workflow-change merges).
+# A push made with GITHUB_TOKEN does not start other workflows, so when any PR was updated this dispatches deploy.yml
+# on main, which rebuilds and republishes every open PR's preview.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-# After every push to main, merges main into each open PR branch that is behind it. A PR whose merge conflicts is left untouched:
-# the run shows a warning and the PR gets a comment (once per main commit), so nobody finds out at review time. Fork PRs are skipped
-# (the token cannot push to them) and Dependabot PRs
-# (it rebases them itself and stops once someone else has pushed). A push made with GITHUB_TOKEN does not start other workflows, so when any PR was updated this
-# dispatches deploy.yml on main, which rebuilds and republishes every open PR's preview.
 concurrency:
   group: sync-prs
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   sync:
-    runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
-    timeout-minutes: 15
     permissions:
-      contents: write   # pushes the merge commit to the PR branch
-      pull-requests: write   # comments on a PR that conflicts
-      actions: write   # dispatches the deploy run
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      BASE: main
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Merge main into each open PR
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          base_sha=$(git rev-parse --short origin/$BASE)
-          updated=0
-          while read -r n branch; do
-            git fetch --quiet origin "$branch"
-            git checkout --quiet --detach FETCH_HEAD
-            if git merge-base --is-ancestor "origin/$BASE" HEAD; then
-              echo "#$n ($branch) is already up to date"
-              continue
-            fi
-            git merge --no-commit --no-ff "origin/$BASE" >/dev/null 2>&1 || true
-            if [ -z "$(git diff --name-only --diff-filter=U)" ] && git commit --no-edit -q -m "Merge $BASE into $branch"; then
-              git push origin "HEAD:refs/heads/$branch"
-              echo "#$n ($branch) updated"
-              updated=$((updated + 1))
-            else
-              git merge --abort
-              echo "::warning title=Merge conflict::PR #$n ($branch) conflicts with $BASE; not updated. Resolve it by hand."
-              marker="<!-- sync-prs:$base_sha -->"
-              if ! gh pr view "$n" --json comments --jq '.comments[].body' | grep -qF "$marker"; then
-                gh pr comment "$n" --body "$marker
-          **Could not merge \`$BASE\` into this branch:** it conflicts with \`$BASE\` (\`$base_sha\`). Merge \`$BASE\` in locally and resolve the conflicts." </dev/null
-              fi
-            fi
-          done < <(gh pr list --state open --limit 1000 --json number,headRefName,isCrossRepository,author \
-            --jq '.[] | select((.isCrossRepository | not) and .author.login != "app/dependabot") | "\(.number) \(.headRefName)"')
-          echo "UPDATED=$updated" >> "$GITHUB_ENV"
-
-      - name: Republish the previews
-        if: env.UPDATED != '0'
-        run: gh workflow run deploy.yml --ref "$BASE"
+      contents: write       # pushes the merge commit to the PR branch
+      pull-requests: write  # comments on a PR that conflicts
+      actions: write        # dispatches workflows (the template asks for it even when none are set)
+    uses: AardeYamz/workflows/.github/workflows/sync-prs.yml@000181f6b0cab9ecd39b05f483a44309ac58c581 # v1.0.0
+    with:
+      dispatch-on-base: deploy.yml
