@@ -2,7 +2,7 @@ name: Merge main into PRs
 
 # After every push to main, merges main into each open PR branch that is behind it, using the shared workflow in
 # AardeYamz/workflows (see its header: conflict comments, skipped fork, Dependabot and workflow-change merges).
-# A push made with GITHUB_TOKEN does not start other workflows, so when any PR was updated this dispatches deploy.yml
+# A push made with GITHUB_TOKEN does not start other workflows, so when any PR was updated this dispatches pr-previews-deploy.yml
 # on main, which rebuilds and republishes every open PR's preview.
 on:
   push:
@@ -24,4 +24,4 @@ jobs:
       actions: write        # dispatches workflows (the template asks for it even when none are set)
     uses: AardeYamz/workflows/.github/workflows/sync-prs.yml@263ab360a5a19c36a652cbdeb8631f25bd3e7462 # v1.0.5
     with:
-      dispatch-on-base: deploy.yml
+      dispatch-on-base: pr-previews-deploy.yml

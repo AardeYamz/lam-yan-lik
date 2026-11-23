@@ -1,13 +1,8 @@
 name: Build and deploy
 
-# Builds the pages from src/ and the pinned theme. On main it deploys them as a Cloudflare Worker with static assets at
-# https://林恩力.yannislam.org (xn--tfr143asrf.yannislam.org). Public: no Cloudflare Access.
-#
-# Every open pull request is published too, at /pr-<number>/ on the same address (e.g.
-# https://xn--tfr143asrf.yannislam.org/pr-12/), and the deploy comments the link on the PR in its short form,
-# https://cn.yannisl.am/pr-12/ (yannisl.am and cn.yannislam.org both redirect, see the personal-dns repo). One Worker serves
-# everything and a deploy replaces all its assets, so every run (a push to main, or a PR opened, updated or closed)
-# rebuilds main and all open PRs and uploads them together; closing a PR removes its preview.
+# Builds the pages from src/ and the pinned theme and checks them (push to main, pull requests). Publishing is in
+# pr-previews-deploy.yml: main at https://林恩力.yannislam.org (xn--tfr143asrf.yannislam.org), public with no Cloudflare Access,
+# and every open pull request at /pr-<number>/ (e.g. https://cn.yannisl.am/pr-12/), built by pr-previews.yml.
 on:
   push:
     branches: [main]
@@ -21,7 +16,7 @@ permissions:
 
 jobs:
   build:
-    if: github.event.action != 'closed'   # a closed PR only needs the deploy job
+    if: github.event.action != 'closed'   # a closed PR has nothing to build; pr-previews.yml drops its preview
     runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
     timeout-minutes: 15
     steps:
@@ -42,96 +37,3 @@ jobs:
 
       - name: Check the built pages
         run: node tools/check.js
-
-  deploy:
-    needs: build
-    # Not for Dependabot PRs: they get no secrets. A skipped build (closed PR) still deploys, to drop the preview.
-    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') && github.actor != 'dependabot[bot]' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
-    runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      pull-requests: write   # lists the open PRs to publish, and comments their preview links
-    concurrency:
-      group: cloudflare-deploy
-      cancel-in-progress: true
-    steps:
-      # main, not the triggering SHA: the deploy always publishes main plus every open PR.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-
-      # The staging script comes from the triggering commit, so a PR that changes it is tested with its own version.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: ci
-          persist-credentials: false
-
-      - name: Stage site/ (main and every open PR)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: bash ci/tools/stage-previews.sh
-
-      - name: Require the Cloudflare secrets
-        env:
-          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: test -n "$TOKEN" && test -n "$ACCOUNT" || { echo "::error::Set the repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-
-      - uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # Pinned so a deploy never falls back to wrangler 3.x, which can't deploy assets-only Workers.
-          wranglerVersion: '4'
-          command: deploy
-
-      # Only now that the deploy is live: every deploy publishes all open PRs, so each one gets its link (or a "no preview"
-      # note if it did not build), whichever run published it. The bot's comment is edited in place; the sha says which commit is live.
-      - name: Comment the preview links
-        continue-on-error: true   # the deploy is live either way; a comment hiccup must not post "deploy failed"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          while read -r n sha; do
-            gh pr comment "$n" --edit-last --create-if-none --body "**Preview:** https://cn.yannisl.am/pr-$n/ (deployed \`$sha\`)" </dev/null
-          done < "$RUNNER_TEMP/staged.txt"
-          while read -r n sha; do
-            gh pr comment "$n" --edit-last --create-if-none --body "**No preview available:** \`$sha\` did not build. [Deploy run]($RUN)" </dev/null
-          done < "$RUNNER_TEMP/skipped.txt"
-
-      - name: Comment that the deploy failed
-        if: failure() && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: gh pr comment "$PR" --edit-last --create-if-none --body "**No preview available:** the deploy of \`${SHA:0:7}\` failed. [Run]($RUN)"
-
-  # The build failed, so nothing was deployed for this push: say so rather than leave an old link looking current.
-  preview-build-failed:
-    needs: build
-    if: ${{ failure() && github.event_name == 'pull_request' }}
-    runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
-    timeout-minutes: 15
-    permissions:
-      pull-requests: write
-    steps:
-      - name: Comment that there is no preview
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: gh pr comment "$PR" --edit-last --create-if-none --body "**No preview available:** the build of \`${SHA:0:7}\` failed. [Run]($RUN)"
