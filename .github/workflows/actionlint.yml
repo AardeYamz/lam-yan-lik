@@ -15,4 +15,4 @@ permissions:
 
 jobs:
   actionlint:
-    uses: AardeYamz/workflows/.github/workflows/actionlint.yml@263ab360a5a19c36a652cbdeb8631f25bd3e7462 # v1.0.5
+    uses: AardeYamz/workflows/.github/workflows/actionlint.yml@6e67ee18db825bce49c23c9fbbc1a3819cb16630 # v1.0.10
