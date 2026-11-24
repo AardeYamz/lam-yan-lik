@@ -1,0 +1,21 @@
+name: Dependabot auto-merge
+
+# Merges Dependabot's patch and minor updates (and dev-only majors) once this repo's "Build and deploy" workflow passes, with the shared
+# workflow in AardeYamz/workflows. Production major bumps are left for review. pull_request_target is required so the job gets a
+# write token on a Dependabot PR; it is safe because nothing from the PR head is checked out or run.
+on: # zizmor: ignore[dangerous-triggers]
+  pull_request_target:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  auto-merge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: AardeYamz/workflows/.github/workflows/dependabot-auto-merge.yml@028621f6bdf956eab68f6d86e63fd670bddfe234 # v1.0.13
+    with:
+      required-workflow: Build and deploy
