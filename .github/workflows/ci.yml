@@ -22,7 +22,7 @@ jobs:
       pull-requests: read     # lists a PR's changed files
       security-events: write  # zizmor and CodeQL upload SARIF
       actions: read
-    uses: AardeYamz/workflows/.github/workflows/ci.yml@5be11106414f69e398aa15be9209e25e167c36e8 # v1.0.15
+    uses: AardeYamz/workflows/.github/workflows/ci.yml@fb34c430ca68e310d24b586534003a47643d4b07 # v1.1.0
     with:
       d2: true
       zizmor-advanced-security: false  # private repo without code scanning
