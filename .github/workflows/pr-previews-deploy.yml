@@ -27,8 +27,10 @@ jobs:
       build-workflow: pr-previews.yml
       node-version: 26
       install: npm ci
-      main-build: node tools/build.js --site
-      main-output: site
+      # build.js stages site/ (dist/ plus the root _headers). The deploy stages into site/ too and cannot copy a folder
+      # onto itself, so hand it the build under another name.
+      main-build: node tools/build.js --site && mv site main-site
+      main-output: main-site
       pr-path: pr-{n}
       preview-url: https://cn.yannisl.am/pr-{n}/
       stage-command: |
