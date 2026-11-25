@@ -38,6 +38,22 @@ flowchart LR
 
 The file-by-file breakdown and the preview details are in [docs/reference.md](docs/reference.md).
 
+## Layout
+
+```
+src/
+  pages/          HTML shells: index.html, stroke-order/, copy/
+  entries/        React entry per page (home, stroke-order, copy)
+  components/     Name3D (three.js) and NameSvg (2D strokes)
+  lib/            shared hooks and name data helpers
+  stroke-data.json
+tools/            build.js, check.js, stage-previews.sh, theme.js (pin/bump yl-theme)
+theme.json        pinned yl-theme version and hash
+docs/             reference, manual deploy, audit findings
+.github/          CI, deploy and PR-preview workflows, Dependabot
+wrangler.jsonc    Cloudflare Worker config
+```
+
 ## Related repos
 
 | Repo | Role |
