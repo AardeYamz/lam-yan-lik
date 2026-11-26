@@ -34,9 +34,8 @@ flowchart LR
 - **Pages:** `/` (the name in 3D or 2D), `/stroke-order/` and `/copy/`; one HTML shell each in `src/pages/`, mounting a React entry from `src/entries/`.
 - **Build:** the pinned theme is inlined into every page and assets use relative paths, so the same build works at `/` and under `/pr-<number>/`.
 - **Previews:** every open PR is served at `https://xn--tfr143asrf.yannislam.org/pr-<number>/` (public, `noindex`; short form `https://cn.yannisl.am/pr-<number>/`). Closing a PR removes it.
-- **Deploy:** every push to `main` builds and deploys through the shared workflows; when Actions cannot run, see [docs/manual-deploy.md](docs/manual-deploy.md). Needs the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-
-The file-by-file breakdown and the preview details are in [docs/reference.md](docs/reference.md).
+- **Deploy:** every push to `main` builds and deploys through the shared workflows. Needs the secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, plus DNS: Edit and Zone: Read on yannislam.org) and `CLOUDFLARE_ACCOUNT_ID`.
+- **Sync:** `sync-prs.yml` merges `main` into every open PR branch after each push to `main` and reports conflicts on the PR.
 
 ## Layout
 
@@ -49,7 +48,7 @@ src/
   stroke-data.json
 tools/            build.js, check.js, stage-previews.sh, theme.js (pin/bump yl-theme)
 theme.json        pinned yl-theme version and hash
-docs/             reference, manual deploy, audit findings
+docs/             manual deploy, audit findings
 .github/          CI, deploy and PR-preview workflows, Dependabot
 wrangler.jsonc    Cloudflare Worker config
 ```
@@ -66,7 +65,12 @@ wrangler.jsonc    Cloudflare Worker config
 ## Commands
 
 ```
+npm ci           # set up
 npm run dev      # dev server with hot reload
 npm run build    # Vite into dist/, staged to site/
 npm run check    # verify the built pages
 ```
+
+## Docs
+
+- [docs/manual-deploy.md](docs/manual-deploy.md): deploying by hand when Actions cannot run.
