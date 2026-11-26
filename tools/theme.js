@@ -41,7 +41,13 @@ async function main() {
   if (process.argv.includes('--bump')) {
     const versions = JSON.parse((await get(BASE + '/versions.json')).toString());
     const latest = Object.keys(versions).sort().pop(); // v + UTC timestamp sorts as text
-    fs.writeFileSync(PIN, JSON.stringify({ version: latest, files: Object.fromEntries(FILES.map(n => [n, versions[latest][n]])) }, null, 2) + '\n');
+    const pinned = {};
+    for (const name of FILES) { // pin only what is actually served: download each file and compare it with the published hash
+      const hash = sha256(await get(`${BASE}/${latest}/${name}`));
+      if (hash !== versions[latest][name]) throw new Error(`${name} at ${latest} does not match its hash in versions.json; theme.json left unchanged`);
+      pinned[name] = hash;
+    }
+    fs.writeFileSync(PIN, JSON.stringify({ version: latest, files: pinned }, null, 2) + '\n');
     return console.log('pinned ' + latest);
   }
   const { version, files } = pin();
