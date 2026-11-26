@@ -28,6 +28,9 @@ jobs:
         with:
           node-version: 26
 
+      - name: Test the tools
+        run: node --test tools/theme.test.js
+
       - name: Install the packages
         run: npm ci
 
