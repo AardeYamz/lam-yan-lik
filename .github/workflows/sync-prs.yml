@@ -22,6 +22,6 @@ jobs:
       contents: write       # pushes the merge commit to the PR branch
       pull-requests: write  # comments on a PR that conflicts
       actions: write        # dispatches workflows (the template asks for it even when none are set)
-    uses: AardeYamz/workflows/.github/workflows/sync-prs.yml@756b83b3d2dd16a88863d2bb8aaf03a90b72c6b7 # v1.2.7
+    uses: AardeYamz/workflows/.github/workflows/sync-prs.yml@b2ce6116c460e3911d9961f62f167547ee85981d # v1.4.0
     with:
       dispatch-on-base: pr-previews-deploy.yml
