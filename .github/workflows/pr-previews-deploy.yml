@@ -22,7 +22,7 @@ jobs:
       contents: read
       actions: read          # lists runs and downloads their artifacts
       pull-requests: write   # comments the preview links
-    uses: AardeYamz/workflows/.github/workflows/preview-deploy.yml@b2ce6116c460e3911d9961f62f167547ee85981d # v1.4.0
+    uses: AardeYamz/infra-workflows/.github/workflows/preview-deploy.yml@4102c1c640b13f4f943c2138722b303cddb602c4 # v1.4.6
     with:
       build-workflow: pr-previews.yml
       node-version: 26
@@ -39,12 +39,9 @@ jobs:
         rm -f site/pr-*/_headers
         # Previews are not for search engines. Appended to the root rules build.js wrote.
         printf '/pr-*\n  X-Robots-Tag: noindex, nofollow\n' >> site/_headers
-        # A closed or merged PR's preview is gone, so send its old link to the home page instead of a 404. Only PRs that are
-        # not open get a rule (a redirect is checked before the assets). 302: a browser should not cache a link that may be reopened.
-        : > site/_redirects
-        gh pr list --state all --limit 1000 --json number,state --jq '.[] | select(.state != "OPEN") | .number' | sort -n | while read -r n; do
-          printf '/pr-%s / 302\n/pr-%s/* / 302\n' "$n" "$n" >> site/_redirects
-        done
+        # A closed or merged PR's preview is gone, so send its old link to the home page instead of a 404 (tools/redirects.js
+        # keeps the rules within Cloudflare's limits).
+        gh pr list --state all --limit 5000 --json number,state --jq '.[] | select(.state != "OPEN") | .number' | node tools/redirects.js > site/_redirects
       deploy-command: |
         test -n "$DEPLOY_TOKEN" && test -n "$DEPLOY_ACCOUNT_ID" || { echo "::error::Set the repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID"; exit 1; }
         CLOUDFLARE_API_TOKEN="$DEPLOY_TOKEN" CLOUDFLARE_ACCOUNT_ID="$DEPLOY_ACCOUNT_ID" npx --yes wrangler@4.166.0 deploy
