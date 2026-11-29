@@ -20,7 +20,7 @@ jobs:
       contents: read
       pull-requests: read
       actions: write   # lists runs and artifacts; dispatches pr-previews-deploy.yml
-    uses: AardeYamz/infra-workflows/.github/workflows/preview-build.yml@9b9f91d12b60c0a107cfb1eb1a69606560ad7a05 # v1.5.3
+    uses: AardeYamz/infra-workflows/.github/workflows/preview-build.yml@aae96bb74bd0dbbeb8891bb8c15416d517ef370e # v1.5.4
     with:
       node-version: 26
       install: npm ci
