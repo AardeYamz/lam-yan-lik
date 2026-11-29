@@ -47,3 +47,15 @@ jobs:
       contents: write
       pull-requests: write
     uses: AardeYamz/infra-workflows/.github/workflows/dependabot-auto-merge.yml@c42de98b8e88101cabae38dfe6d9572f06f88789 # v1.5.0
+
+  # An auto-merge is made with the job token, so it starts no `push` runs: dispatch the deploy.
+  deploy-after-merge:
+    needs: auto-merge
+    # !cancelled(): still deploy when the merge happened but a later step of auto-merge failed.
+    if: ${{ !cancelled() && needs.auto-merge.outputs.merged == 'true' }}
+    permissions:
+      actions: write
+    uses: AardeYamz/infra-workflows/.github/workflows/dispatch-after-merge.yml@c42de98b8e88101cabae38dfe6d9572f06f88789 # v1.5.0
+    with:
+      workflows: pr-previews-deploy.yml
+      runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
