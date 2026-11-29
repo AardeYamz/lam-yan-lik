@@ -1,6 +1,13 @@
 # lam-yan-lik
 
-林恩力 (Lam Yan Lik) written stroke by stroke, live at https://林恩力.yannislam.org (`xn--tfr143asrf.yannislam.org`). https://cn.yannislam.org redirects here (a Single Redirect in the personal-dns repo); zh.yannislam.org is kept free for a translation. Public, no Cloudflare Access.
+[![CI](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/ci.yml/badge.svg)](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/ci.yml)
+[![Build and deploy](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/deploy.yml/badge.svg)](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/deploy.yml)
+![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-9135FF?logo=vite&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-000000?logo=threedotjs&logoColor=white)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?logo=cloudflareworkers&logoColor=white)
+
+林恩力 (Lam Yan Lik) written stroke by stroke, live at https://林恩力.yannislam.org (`xn--tfr143asrf.yannislam.org`). https://cn.yannislam.org redirects here (a Single Redirect in the infra-dns repo); zh.yannislam.org is kept free for a translation. Public, no Cloudflare Access.
 
 | Path | What |
 |---|---|
@@ -18,6 +25,7 @@
 | `vite.config.mjs`, `package.json` | React 19 + Vite; the build inlines the pinned theme into every page and uses relative asset paths, so it also works under `/pr-<number>/` |
 | `tools/build.js` | `node tools/build.js --site` (or `npm run build`) runs Vite into `dist/` and stages `site/`; runs `npm ci` first when `node_modules` is missing. `npm run dev` serves the pages with hot reload |
 | `tools/check.js` | checks the built pages: the theme script parses, the React root is there, every referenced asset exists |
+| `tools/redirects.js` | CI: writes the `_redirects` rules for closed PRs, within Cloudflare's 100 dynamic rules (the newest 100 keep their deep links) |
 | `tools/stage-previews.sh` | CI: stages `site/` with main and every open PR at `/pr-<number>/`, and a `_redirects` that sends the link of every closed or merged PR to the home page |
 | `wrangler.jsonc` | Cloudflare Worker (static assets) on a custom domain |
 | `original.html` | the first, unthemed version (uses Hanzi Writer), kept as a backup |

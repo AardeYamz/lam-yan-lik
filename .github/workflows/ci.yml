@@ -1,6 +1,6 @@
 name: CI
 
-# One entry point for the repo's checks (diagram lint, actionlint, zizmor), the shared ci.yml in AardeYamz/workflows.
+# One entry point for the repo's checks (diagram lint, actionlint, zizmor), the shared ci.yml in AardeYamz/infra-workflows.
 # The page build and its check run in deploy.yml (the build job), so there is no separate test job here.
 on:
   push:
@@ -22,8 +22,28 @@ jobs:
       pull-requests: read     # lists a PR's changed files
       security-events: write  # zizmor and CodeQL upload SARIF
       actions: read
-    uses: AardeYamz/workflows/.github/workflows/ci.yml@29925d0db71b5298f59bf6e776a78917ccae27d3 # v1.2.2
+    uses: AardeYamz/infra-workflows/.github/workflows/ci.yml@c42de98b8e88101cabae38dfe6d9572f06f88789 # v1.5.0
     with:
       d2: true
       zizmor-advanced-security: false  # private repo without code scanning
       runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
+
+  # A Dependabot PR also runs the build from deploy.yml here, because auto-merge can only wait for jobs of this run.
+  build:
+    if: >-
+      github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy.yml   # zizmor: ignore[self-repository] actionlint does not parse the $/ form yet
+
+  # Merges Dependabot's patch and minor updates (and dev-only majors) once `ci` and `build` pass; production majors are left for
+  # review. Only this job gets a write token, and it merges only the commit CI ran on.
+  auto-merge:
+    needs: [ci, build]
+    if: >-
+      github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.event.pull_request.base.ref == 'main'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: AardeYamz/infra-workflows/.github/workflows/dependabot-auto-merge.yml@c42de98b8e88101cabae38dfe6d9572f06f88789 # v1.5.0

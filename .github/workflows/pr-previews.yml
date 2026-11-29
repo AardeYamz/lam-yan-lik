@@ -1,7 +1,7 @@
 name: PR previews
 
 # Builds each open PR once per commit (no secrets) and starts pr-previews-deploy.yml, which publishes it at /pr-<number>/
-# (https://cn.yannisl.am/pr-12/). Shared logic: AardeYamz/workflows preview-build.yml. pull_request only, on purpose: this
+# (https://cn.yannisl.am/pr-12/). Shared logic: AardeYamz/infra-workflows preview-build.yml. pull_request only, on purpose: this
 # builds PR code, and a push or dispatch run could write main's Actions cache.
 on:
   pull_request:
@@ -20,7 +20,7 @@ jobs:
       contents: read
       pull-requests: read
       actions: write   # lists runs and artifacts; dispatches pr-previews-deploy.yml
-    uses: AardeYamz/workflows/.github/workflows/preview-build.yml@29925d0db71b5298f59bf6e776a78917ccae27d3 # v1.2.2
+    uses: AardeYamz/infra-workflows/.github/workflows/preview-build.yml@c42de98b8e88101cabae38dfe6d9572f06f88789 # v1.5.0
     with:
       node-version: 26
       install: npm ci
