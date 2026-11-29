@@ -54,6 +54,7 @@ jobs:
     # !cancelled(): still deploy when the merge happened but a later step of auto-merge failed.
     if: ${{ !cancelled() && needs.auto-merge.outputs.merged == 'true' }}
     permissions:
+      contents: read   # the called workflow's top-level permissions ask for it
       actions: write
     uses: AardeYamz/infra-workflows/.github/workflows/dispatch-after-merge.yml@c42de98b8e88101cabae38dfe6d9572f06f88789 # v1.5.0
     with:
