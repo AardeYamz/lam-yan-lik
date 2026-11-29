@@ -1,7 +1,7 @@
 name: PR previews
 
 # Builds each open PR once per commit (no secrets) and starts pr-previews-deploy.yml, which publishes it at /pr-<number>/
-# (https://cn.yannisl.am/pr-12/). Shared logic: AardeYamz/workflows preview-build.yml. pull_request only, on purpose: this
+# (https://cn.yannisl.am/pr-12/). Shared logic: AardeYamz/infra-workflows preview-build.yml. pull_request only, on purpose: this
 # builds PR code, and a push or dispatch run could write main's Actions cache.
 on:
   pull_request:

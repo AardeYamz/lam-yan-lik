@@ -1,6 +1,6 @@
 name: CI
 
-# One entry point for the repo's checks (diagram lint, actionlint, zizmor), the shared ci.yml in AardeYamz/workflows.
+# One entry point for the repo's checks (diagram lint, actionlint, zizmor), the shared ci.yml in AardeYamz/infra-workflows.
 # The page build and its check run in deploy.yml (the build job), so there is no separate test job here.
 on:
   push:
