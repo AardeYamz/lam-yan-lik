@@ -2,36 +2,74 @@
 
 [![CI](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/ci.yml/badge.svg)](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/ci.yml)
 [![Build and deploy](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/deploy.yml/badge.svg)](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/deploy.yml)
-[![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-9135FF?logo=vite&logoColor=white)](https://vite.dev/)
-[![Three.js](https://img.shields.io/badge/Three.js-000000?logo=threedotjs&logoColor=white)](https://threejs.org/)
-[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?logo=cloudflareworkers&logoColor=white)](https://workers.cloudflare.com/)
+[![PR previews](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/pr-previews.yml/badge.svg)](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/pr-previews.yml)
+[![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white)](https://vite.dev/)
+[![three.js](https://img.shields.io/badge/three.js-0.187-000000?logo=threedotjs&logoColor=white)](https://threejs.org/)
+[![Node](https://img.shields.io/badge/Node-26-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-f38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 
-林恩力 (Lam Yan Lik) written stroke by stroke, live at https://林恩力.yannislam.org (`xn--tfr143asrf.yannislam.org`). https://cn.yannislam.org redirects here (a Single Redirect in the infra-dns repo); zh.yannislam.org is kept free for a translation. Public, no Cloudflare Access.
+林恩力 (Lam Yan Lik) written stroke by stroke, live at https://林恩力.yannislam.org (`xn--tfr143asrf.yannislam.org`). Public, no Cloudflare Access. https://cn.yannislam.org redirects here (a Single Redirect in the infra-dns repo); zh.yannislam.org is kept free for a translation.
 
-| Path | What |
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph repo["lam-yan-lik"]
+        src["src/<br/>React pages + stroke data"]
+        theme["theme.json<br/>pinned, hash-checked"]
+    end
+    theme --> vite
+    src --> vite["Vite build<br/>tools/build.js"]
+    vite --> check["tools/check.js"]
+    check --> stage["tools/stage-previews.sh<br/>site/: main + /pr-N/"]
+    stage --> cf["Cloudflare Worker<br/>static assets"]
+    cf --> site["林恩力.yannislam.org"]
+    yl["yl-theme"] -. "tools/theme.js --bump" .-> theme
+    dns["infra-dns"] -. "cn. redirect" .-> site
+    gh["GitHub Actions<br/>deploy.yml, pr-previews*.yml"] --> vite
+    sync["infra-sites<br/>merges main into open PRs"] --> gh
+```
+
+- **Pages:** `/` (the name in 3D or 2D), `/stroke-order/` and `/copy/`; one HTML shell each in `src/pages/`, mounting a React entry from `src/entries/`.
+- **Build:** the pinned theme is inlined into every page and assets use relative paths, so the same build works at `/` and under `/pr-<number>/`.
+- **Previews:** every open PR is served at `https://xn--tfr143asrf.yannislam.org/pr-<number>/` (public, `noindex`; short form `https://cn.yannisl.am/pr-<number>/`). Closing a PR removes it, and its link redirects to the home page (`tools/redirects.js`; within Cloudflare's 100 dynamic rules, the newest 100 closed PRs keep their deep links). CI stages and deploys through the shared workflows in `.github/workflows/pr-previews*.yml`; `tools/stage-previews.sh` is the by-hand equivalent ([docs/manual-deploy.md](docs/manual-deploy.md)).
+- **Deploy:** every push to `main` builds and deploys through the shared workflows. Needs the secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, plus DNS: Edit and Zone: Read on yannislam.org) and `CLOUDFLARE_ACCOUNT_ID`.
+- **Sync:** infra-sites merges `main` into every open PR branch a few times a day, which rebuilds its preview, and reports conflicts on the PR. The `no-sync` label opts a PR out.
+
+## Layout
+
+```
+src/
+  pages/          HTML shells: index.html, stroke-order/, copy/
+  entries/        React entry per page (home, stroke-order, copy)
+  components/     Name3D (three.js) and NameSvg (2D strokes)
+  lib/            shared hooks and name data helpers
+  stroke-data.json
+tools/            build.js, check.js, redirects.js, stage-previews.sh, theme.js (pin/bump yl-theme)
+theme.json        pinned yl-theme version and hash
+docs/             manual deploy, audit findings
+.github/          CI, deploy and PR-preview workflows, Dependabot
+wrangler.jsonc    Cloudflare Worker config
+```
+
+## Related repos
+
+| Repo | Role |
 |---|---|
-| `src/pages/` | one HTML shell per route (`/`, `/stroke-order/`, `/copy/`): the theme header as plain HTML, and a `#root` its React entry mounts into |
-| `src/entries/home.jsx` | the home page: the name in 3D (written, then turning into forest, grace and force), with a 2D / 3D toggle (remembered in `localStorage`); 2D is the loose, hand-written name looping in per-stroke theme colors. three.js is loaded only for the 3D view |
-| `src/entries/stroke-order.jsx` | `/stroke-order/`: the large, looping stroke-order animation, with Pause |
-| `src/entries/copy.jsx` | `/copy/`: the name as selectable text (中文, Lam Yan Lik, Yannis Lam), each with a Copy button |
-| `src/components/NameSvg.jsx` | the 2D name: one colored SVG path per stroke, revealed by animating a dash along its median |
-| `src/components/Name3D.jsx` | the 3D name (three.js). The name is written stroke by stroke: each stroke a ribbon of tinted glass (transmission, clear coat and a reflected studio room) along a smoothed median, with the brush lifting between strokes (nothing joins them). Then each character breaks into particles that form its meaning (林 a forest, 恩 grace as a lotus, 力 force as a burst), with the word under it. The three pictures then spiral together and fuse into a seal of the name in the theme's orange that fills the screen, then lifts away before the loop starts again. Shows the 2D name without WebGL, and holds still under `prefers-reduced-motion` |
-| `src/lib/name.js`, `src/lib/hooks.js` | stroke list, timing and palette shared by both; the media-query and theme-palette hooks |
-| `src/app.css` | page styles on top of the theme |
-| `src/stroke-data.json` | stroke data for 林, 恩, 力 (hanzi-writer-data 2.0.1) |
-| `theme.json`, `tools/theme.js` | the shared theme, pinned and hash-checked; `node tools/theme.js --bump` takes the newest version |
-| `vite.config.mjs`, `package.json` | React 19 + Vite; the build inlines the pinned theme into every page and uses relative asset paths, so it also works under `/pr-<number>/` |
-| `tools/build.js` | `node tools/build.js --site` (or `npm run build`) runs Vite into `dist/` and stages `site/`; runs `npm ci` first when `node_modules` is missing. `npm run dev` serves the pages with hot reload |
-| `tools/check.js` | checks the built pages: the theme script parses, the React root is there, every referenced asset exists |
-| `tools/redirects.js` | CI: writes the `_redirects` rules for closed PRs, within Cloudflare's 100 dynamic rules (the newest 100 keep their deep links) |
-| `tools/stage-previews.sh` | CI: stages `site/` with main and every open PR at `/pr-<number>/`, and a `_redirects` that sends the link of every closed or merged PR to the home page |
-| `wrangler.jsonc` | Cloudflare Worker (static assets) on a custom domain |
-| `original.html` | the first, unthemed version (uses Hanzi Writer), kept as a backup |
+| [yl-theme](https://github.com/AardeYamz/yl-theme) | the shared theme this site pins |
+| [infra-dns](https://github.com/AardeYamz/infra-dns) | DNS, including the `cn.` redirect |
+| [infra-sites](https://github.com/AardeYamz/infra-sites) | private deploy infrastructure |
+| [infra-workflows](https://github.com/AardeYamz/infra-workflows) | shared CI workflows |
 
-Every open PR is previewed at `https://xn--tfr143asrf.yannislam.org/pr-<number>/` (public, `noindex`; short form `https://cn.yannisl.am/pr-<number>/`, which redirects); the deploy comments the short link on the PR once it is live, and closing the PR removes it. `main` is merged into it a few times a day ([How it is built](#how-it-is-built)), which rebuilds the preview. CI stages and deploys through the shared workflows in `.github/workflows/pr-previews*.yml`; `tools/stage-previews.sh` is the by-hand equivalent (see docs/manual-deploy.md).
+## Commands
 
-Every push to `main` builds (`.github/workflows/deploy.yml`) and deploys (`.github/workflows/pr-previews-deploy.yml`); PRs build and get a preview (`pr-previews.yml`). When Actions cannot run, deploy by hand: see [docs/manual-deploy.md](docs/manual-deploy.md). The repo needs the secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, plus DNS: Edit and Zone: Read on yannislam.org for the custom domain) and `CLOUDFLARE_ACCOUNT_ID`.
+```
+npm ci           # set up
+npm run dev      # dev server with hot reload
+npm run build    # Vite into dist/, staged to site/
+npm run check    # verify the built pages
+```
 
 ## How it is built
 
@@ -48,3 +86,7 @@ Shared workflows come from [infra-workflows](https://github.com/AardeYamz/infra-
 `main` is merged into every open PR a few times a day, from [infra-sites](https://github.com/AardeYamz/infra-sites) (`bulk-repos.yml`) with a one-hour GitHub App token; no key for it is stored here. A PR that conflicts gets a comment. Add the `no-sync` label to opt a PR out. Fork and Dependabot PRs are skipped.
 
 Every repo, with a diagram: [gitops.md](https://github.com/AardeYamz/dev-repos/blob/main/docs/gitops.md). Keys and how they rotate: [secrets.md](https://github.com/AardeYamz/infra-sites/blob/main/docs/secrets.md).
+
+## Docs
+
+- [docs/manual-deploy.md](docs/manual-deploy.md): deploying by hand when Actions cannot run.
