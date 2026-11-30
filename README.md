@@ -29,7 +29,7 @@
 | `wrangler.jsonc` | Cloudflare Worker (static assets) on a custom domain |
 | `original.html` | the first, unthemed version (uses Hanzi Writer), kept as a backup |
 
-Every open PR is previewed at `https://xn--tfr143asrf.yannislam.org/pr-<number>/` (public, `noindex`; short form `https://cn.yannisl.am/pr-<number>/`, which redirects); the deploy comments the short link on the PR once it is live, and closing the PR removes it. `main` is merged into it hourly ([How it is built](#how-it-is-built)), which rebuilds the preview. CI stages and deploys through the shared workflows in `.github/workflows/pr-previews*.yml`; `tools/stage-previews.sh` is the by-hand equivalent (see docs/manual-deploy.md).
+Every open PR is previewed at `https://xn--tfr143asrf.yannislam.org/pr-<number>/` (public, `noindex`; short form `https://cn.yannisl.am/pr-<number>/`, which redirects); the deploy comments the short link on the PR once it is live, and closing the PR removes it. `main` is merged into it a few times a day ([How it is built](#how-it-is-built)), which rebuilds the preview. CI stages and deploys through the shared workflows in `.github/workflows/pr-previews*.yml`; `tools/stage-previews.sh` is the by-hand equivalent (see docs/manual-deploy.md).
 
 Every push to `main` builds (`.github/workflows/deploy.yml`) and deploys (`.github/workflows/pr-previews-deploy.yml`); PRs build and get a preview (`pr-previews.yml`). When Actions cannot run, deploy by hand: see [docs/manual-deploy.md](docs/manual-deploy.md). The repo needs the secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, plus DNS: Edit and Zone: Read on yannislam.org for the custom domain) and `CLOUDFLARE_ACCOUNT_ID`.
 
@@ -45,6 +45,6 @@ Every push to `main` builds (`.github/workflows/deploy.yml`) and deploys (`.gith
 
 Shared workflows come from [infra-workflows](https://github.com/AardeYamz/infra-workflows), pinned by SHA. Jobs run on the self-hosted runner named in the `RUNNER` variable.
 
-`main` is merged into every open PR hourly, from [infra-sites](https://github.com/AardeYamz/infra-sites) (`bulk-repos.yml`) with a one-hour GitHub App token; no key for it is stored here. A PR that conflicts gets a comment. Add the `no-sync` label to opt a PR out. Fork and Dependabot PRs are skipped.
+`main` is merged into every open PR a few times a day, from [infra-sites](https://github.com/AardeYamz/infra-sites) (`bulk-repos.yml`) with a one-hour GitHub App token; no key for it is stored here. A PR that conflicts gets a comment. Add the `no-sync` label to opt a PR out. Fork and Dependabot PRs are skipped.
 
 Every repo, with a diagram: [gitops.md](https://github.com/AardeYamz/dev-repos/blob/main/docs/gitops.md). Keys and how they rotate: [secrets.md](https://github.com/AardeYamz/infra-sites/blob/main/docs/secrets.md).
