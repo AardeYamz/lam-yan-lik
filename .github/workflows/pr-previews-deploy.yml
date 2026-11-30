@@ -25,6 +25,7 @@ jobs:
     uses: AardeYamz/infra-workflows/.github/workflows/preview-deploy.yml@a677b2aa1eca2d3e6614da1f7d0e647c6b0b3fc6 # v1.5.9
     with:
       build-workflow: pr-previews.yml
+      runs-on: ubuntu-26.04
       node-version: 26
       install: npm ci
       # build.js stages site/ (dist/ plus the root _headers). The deploy stages into site/ too and cannot copy a folder

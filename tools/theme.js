@@ -5,8 +5,7 @@
 //   node tools/theme.js --bump   pin the newest published version and rewrite theme.json
 //
 // Files come from the yl-theme project's Vercel deployment and must match their SHA-256 in theme.json, so a changed or
-// corrupted file fails the build instead of shipping. yl-fonts.css is licensed and not published: it stays in src/css/.
-// tools/build.ps1 does the same fetch in PowerShell; keep the two in step.
+// corrupted file fails the build instead of shipping.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

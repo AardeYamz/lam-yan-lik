@@ -1,6 +1,6 @@
 name: CI
 
-# One entry point for the repo's checks (diagram lint, actionlint, zizmor), the shared ci.yml in AardeYamz/infra-workflows.
+# One entry point for the repo's checks (diagram lint, actionlint, zizmor, CodeQL, dependency review), the shared ci.yml in AardeYamz/infra-workflows.
 # The page build and its check run in deploy.yml (the build job), so there is no separate test job here.
 on:
   push:
@@ -25,8 +25,12 @@ jobs:
     uses: AardeYamz/infra-workflows/.github/workflows/ci.yml@a677b2aa1eca2d3e6614da1f7d0e647c6b0b3fc6 # v1.5.9
     with:
       d2: true
-      zizmor-advanced-security: false  # private repo without code scanning
-      runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
+      # Code scanning and dependency review need a public repo.
+      zizmor-advanced-security: ${{ !github.event.repository.private }}
+      codeql: ${{ !github.event.repository.private }}
+      dependency-review: ${{ !github.event.repository.private }}
+      dependency-review-severity: high
+      runs-on: ubuntu-26.04  # public repo: GitHub-hosted runner
 
   # A Dependabot PR also runs the build from deploy.yml here, because auto-merge can only wait for jobs of this run.
   build:
@@ -47,6 +51,8 @@ jobs:
       contents: write
       pull-requests: write
     uses: AardeYamz/infra-workflows/.github/workflows/dependabot-auto-merge.yml@a677b2aa1eca2d3e6614da1f7d0e647c6b0b3fc6 # v1.5.9
+    with:
+      runs-on: ubuntu-26.04
 
   # An auto-merge is made with the job token, so it starts no `push` runs: dispatch the deploy.
   deploy-after-merge:
@@ -59,4 +65,4 @@ jobs:
     uses: AardeYamz/infra-workflows/.github/workflows/dispatch-after-merge.yml@a677b2aa1eca2d3e6614da1f7d0e647c6b0b3fc6 # v1.5.9
     with:
       workflows: pr-previews-deploy.yml
-      runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
+      runs-on: ubuntu-26.04

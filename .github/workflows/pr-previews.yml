@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   previews:
+    # A fork's run has a read-only token and its PR is never built, so there is nothing for it to do.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
       pull-requests: read
@@ -27,3 +29,4 @@ jobs:
       build: node tools/build.js --site
       output: site
       deploy-workflow: pr-previews-deploy.yml
+      runs-on: ubuntu-26.04

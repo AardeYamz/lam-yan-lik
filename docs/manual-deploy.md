@@ -1,7 +1,7 @@
 # Manual deploy from the CLI
 
 How to build and deploy 林恩力.yannislam.org from your own machine when GitHub Actions can't run (for example when
-Actions billing fails and jobs never start). These steps do what `.github/workflows/deploy.yml` does: they publish main
+Actions billing fails and jobs never start). These steps do what `.github/workflows/pr-previews-deploy.yml` does: they publish main
 at the root and every open PR at `/pr-<number>/`.
 
 > **A deploy replaces all of the Worker's assets.** Always stage main *and* every open PR (step 3). If you deploy a
@@ -12,7 +12,7 @@ at the root and every open PR at `/pr-<number>/`.
 
 | Tool | Check | Notes |
 |---|---|---|
-| Node.js 24 or newer | `node --version` | the version CI uses |
+| Node.js 26 or newer | `node --version` | the version CI uses |
 | git | `git --version` | |
 | GitHub CLI, logged in | `gh auth status` | lists the open PRs to stage |
 | Cloudflare access to the account that owns the `lam-yan-lik` Worker | | wrangler runs through `npx`, so there is nothing to install |
@@ -55,13 +55,14 @@ GH_TOKEN=$(gh auth token) GH_REPO=AardeYamz/lam-yan-lik bash tools/stage-preview
 The script:
 
 1. builds main into `site/` (it runs `npm ci` first if `node_modules` is missing);
-2. builds each open PR in a temporary worktree and copies it to `site/pr-<number>/`;
+2. builds each open PR from this repository (not from forks) in a temporary worktree and copies it to `site/pr-<number>/`;
 3. writes `site/_redirects`, which sends links to closed PRs to the home page.
 
 At the end, `ls site` should list `index.html`, `stroke-order/`, `_headers`, `_redirects`, `assets/` and one `pr-<n>/` per
 open PR. A PR that fails to build is skipped with a warning; the rest still deploy.
 
-To stage only some PRs, set `PREVIEW_PRS="28 29"` before the command.
+To stage only some PRs, set `PREVIEW_PRS="28 29"` before the command. Building a PR runs its code on your machine: never
+name a fork's PR you have not read.
 
 ## 4. Deploy
 
