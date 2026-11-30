@@ -44,7 +44,7 @@ jobs:
         gh pr list --state all --limit 5000 --json number,state --jq '.[] | select(.state != "OPEN") | .number' | node tools/redirects.js > site/_redirects
       deploy-command: |
         test -n "$DEPLOY_TOKEN" && test -n "$DEPLOY_ACCOUNT_ID" || { echo "::error::Set the repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-        CLOUDFLARE_API_TOKEN="$DEPLOY_TOKEN" CLOUDFLARE_ACCOUNT_ID="$DEPLOY_ACCOUNT_ID" npx --yes wrangler@4.166.0 deploy
+        CLOUDFLARE_API_TOKEN="$DEPLOY_TOKEN" CLOUDFLARE_ACCOUNT_ID="$DEPLOY_ACCOUNT_ID" npx --yes wrangler@4.169.1 deploy
     secrets:
       deploy-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       deploy-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
