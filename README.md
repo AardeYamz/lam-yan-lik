@@ -28,14 +28,14 @@ flowchart LR
     yl["yl-theme"] -. "tools/theme.js --bump" .-> theme
     dns["infra-dns"] -. "cn. redirect" .-> site
     gh["GitHub Actions<br/>deploy.yml, pr-previews*.yml"] --> vite
-    sync["sync-prs.yml<br/>merges main into open PRs"] --> gh
+    sync["infra-sites<br/>merges main into open PRs"] --> gh
 ```
 
 - **Pages:** `/` (the name in 3D or 2D), `/stroke-order/` and `/copy/`; one HTML shell each in `src/pages/`, mounting a React entry from `src/entries/`.
 - **Build:** the pinned theme is inlined into every page and assets use relative paths, so the same build works at `/` and under `/pr-<number>/`.
-- **Previews:** every open PR is served at `https://xn--tfr143asrf.yannislam.org/pr-<number>/` (public, `noindex`; short form `https://cn.yannisl.am/pr-<number>/`). Closing a PR removes it, and its link redirects to the home page (`tools/redirects.js`; within Cloudflare's 100 dynamic rules, the newest 100 closed PRs keep their deep links).
+- **Previews:** every open PR is served at `https://xn--tfr143asrf.yannislam.org/pr-<number>/` (public, `noindex`; short form `https://cn.yannisl.am/pr-<number>/`). Closing a PR removes it, and its link redirects to the home page (`tools/redirects.js`; within Cloudflare's 100 dynamic rules, the newest 100 closed PRs keep their deep links). CI stages and deploys through the shared workflows in `.github/workflows/pr-previews*.yml`; `tools/stage-previews.sh` is the by-hand equivalent ([docs/manual-deploy.md](docs/manual-deploy.md)).
 - **Deploy:** every push to `main` builds and deploys through the shared workflows. Needs the secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, plus DNS: Edit and Zone: Read on yannislam.org) and `CLOUDFLARE_ACCOUNT_ID`.
-- **Sync:** `sync-prs.yml` merges `main` into every open PR branch after each push to `main` and reports conflicts on the PR.
+- **Sync:** infra-sites merges `main` into every open PR branch a few times a day, which rebuilds its preview, and reports conflicts on the PR. The `no-sync` label opts a PR out.
 
 ## Layout
 
@@ -60,7 +60,7 @@ wrangler.jsonc    Cloudflare Worker config
 | [yl-theme](https://github.com/AardeYamz/yl-theme) | the shared theme this site pins |
 | [infra-dns](https://github.com/AardeYamz/infra-dns) | DNS, including the `cn.` redirect |
 | [infra-sites](https://github.com/AardeYamz/infra-sites) | private deploy infrastructure |
-| [workflows](https://github.com/AardeYamz/workflows) | shared CI workflows |
+| [infra-workflows](https://github.com/AardeYamz/infra-workflows) | shared CI workflows |
 
 ## Commands
 
