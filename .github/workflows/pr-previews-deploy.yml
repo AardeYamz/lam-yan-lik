@@ -3,7 +3,7 @@ name: PR previews deploy
 # Publishes main at https://林恩力.yannislam.org (xn--tfr143asrf.yannislam.org) and every open PR at /pr-<number>/ (Cloudflare
 # Worker with static assets, public). A Worker deploy replaces all its assets, so each deploy uploads main and the newest build
 # of every open PR together; closing a PR removes it. PR builds come from pr-previews.yml. One lane: a burst of builds ends in
-# one or two deploys. Shared logic: AardeYamz/infra-workflows preview-deploy.yml. Triggers are push to main and dispatch only, so no
+# one or two deploys. Shared logic: AardeYamz/infra-workflows preview-deploy-cloudflare.yml. Triggers are push to main and dispatch only, so no
 # PR code ever runs where the Cloudflare token is.
 on:
   workflow_dispatch:
@@ -22,7 +22,7 @@ jobs:
       contents: read
       actions: read          # lists runs and downloads their artifacts
       pull-requests: write   # comments the preview links
-    uses: AardeYamz/infra-workflows/.github/workflows/preview-deploy.yml@b4d75fc3ba10990395fac63d51ba2d94f769d9d0 # infra-workflows#56, repin at release
+    uses: AardeYamz/infra-workflows/.github/workflows/preview-deploy-cloudflare.yml@02e69257179f21cd47ed2a5a1414a937da2ec0bd # infra-workflows#56, repin at release
     with:
       build-workflow: pr-previews.yml
       node-version: 26
