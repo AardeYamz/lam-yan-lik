@@ -22,7 +22,7 @@ jobs:
       contents: read
       actions: read          # lists runs and downloads their artifacts
       pull-requests: write   # comments the preview links
-    uses: AardeYamz/infra-workflows/.github/workflows/preview-deploy.yml@a677b2aa1eca2d3e6614da1f7d0e647c6b0b3fc6 # v1.5.9
+    uses: AardeYamz/infra-workflows/.github/workflows/preview-deploy.yml@b4d75fc3ba10990395fac63d51ba2d94f769d9d0 # infra-workflows#56, repin at release
     with:
       build-workflow: pr-previews.yml
       node-version: 26
@@ -42,9 +42,6 @@ jobs:
         # A closed or merged PR's preview is gone, so send its old link to the home page instead of a 404 (tools/redirects.js
         # keeps the rules within Cloudflare's limits).
         gh pr list --state all --limit 5000 --json number,state --jq '.[] | select(.state != "OPEN") | .number' | node tools/redirects.js > site/_redirects
-      deploy-command: |
-        test -n "$DEPLOY_TOKEN" && test -n "$DEPLOY_ACCOUNT_ID" || { echo "::error::Set the repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-        CLOUDFLARE_API_TOKEN="$DEPLOY_TOKEN" CLOUDFLARE_ACCOUNT_ID="$DEPLOY_ACCOUNT_ID" npx --yes wrangler@4.169.1 deploy
     secrets:
       deploy-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       deploy-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
