@@ -71,6 +71,22 @@ npm run build    # Vite into dist/, staged to site/
 npm run check    # verify the built pages
 ```
 
+## How it is built
+
+| Workflow | What it does | Keys |
+|---|---|---|
+| `ci.yml` | shared lint; on a Dependabot PR also the build; merges Dependabot PRs that pass (patch, minor, dev-only majors) | none |
+| `deploy.yml` | tests the tools, builds and checks the pages (no deploy) | none |
+| `pr-previews.yml` | builds each open PR once per commit as an artifact `pr-<n>-<sha>`, through the shared `preview-build`; no secrets meet PR code | none |
+| `pr-previews-deploy.yml` | publishes `main` and every open PR together to Cloudflare Workers (public), through the shared `preview-deploy` | secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
+| `retry.yml` | re-runs a job lost with its runner, through the shared `retry-failed` | none |
+
+Shared workflows come from [infra-workflows](https://github.com/AardeYamz/infra-workflows), pinned by SHA. Jobs run on the self-hosted runner named in the `RUNNER` variable.
+
+`main` is merged into every open PR a few times a day, from [infra-sites](https://github.com/AardeYamz/infra-sites) (`bulk-repos.yml`) with a one-hour GitHub App token; no key for it is stored here. A PR that conflicts gets a comment. Add the `no-sync` label to opt a PR out. Fork and Dependabot PRs are skipped.
+
+Every repo, with a diagram: [gitops.md](https://github.com/AardeYamz/dev-repos/blob/main/docs/gitops.md). Keys and how they rotate: [secrets.md](https://github.com/AardeYamz/infra-sites/blob/main/docs/secrets.md).
+
 ## Docs
 
 - [docs/manual-deploy.md](docs/manual-deploy.md): deploying by hand when Actions cannot run.
