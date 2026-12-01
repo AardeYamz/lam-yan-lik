@@ -22,7 +22,7 @@ jobs:
       pull-requests: read     # lists a PR's changed files
       security-events: write  # zizmor and CodeQL upload SARIF
       actions: read
-    uses: AardeYamz/infra-workflows/.github/workflows/ci.yml@609070d36531f244c9e54e5d462b01d90dfb021d # v1.5.11
+    uses: AardeYamz/infra-workflows/.github/workflows/ci.yml@867b134d1450577a68e2cd0c5cba3e09ae85a558 # v1.5.12
     with:
       d2: true
       zizmor-advanced-security: false  # private repo without code scanning
@@ -46,7 +46,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: AardeYamz/infra-workflows/.github/workflows/dependabot-auto-merge.yml@609070d36531f244c9e54e5d462b01d90dfb021d # v1.5.11
+    uses: AardeYamz/infra-workflows/.github/workflows/dependabot-auto-merge.yml@867b134d1450577a68e2cd0c5cba3e09ae85a558 # v1.5.12
 
   # An auto-merge is made with the job token, so it starts no `push` runs: dispatch the deploy.
   deploy-after-merge:
@@ -56,7 +56,7 @@ jobs:
     permissions:
       contents: read   # the called workflow's top-level permissions ask for it
       actions: write
-    uses: AardeYamz/infra-workflows/.github/workflows/dispatch-after-merge.yml@609070d36531f244c9e54e5d462b01d90dfb021d # v1.5.11
+    uses: AardeYamz/infra-workflows/.github/workflows/dispatch-after-merge.yml@867b134d1450577a68e2cd0c5cba3e09ae85a558 # v1.5.12
     with:
       workflows: pr-previews-deploy.yml
       runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
