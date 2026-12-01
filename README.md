@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/ci.yml/badge.svg)](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/ci.yml)
 [![Build and deploy](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/deploy.yml/badge.svg)](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/deploy.yml)
+[![Release](https://img.shields.io/github/v/release/AardeYamz/lam-yan-lik)](https://github.com/AardeYamz/lam-yan-lik/releases)
 [![PR previews](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/pr-previews.yml/badge.svg)](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/pr-previews.yml)
 [![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white)](https://vite.dev/)
@@ -35,6 +36,7 @@ flowchart LR
 - **Build:** the pinned theme is inlined into every page and assets use relative paths, so the same build works at `/` and under `/pr-<number>/`.
 - **Previews:** every open PR is served at `https://xn--tfr143asrf.yannislam.org/pr-<number>/` (public, `noindex`; short form `https://cn.yannisl.am/pr-<number>/`). Fork PRs are not built. Closing a PR removes it, and its link redirects to the home page (`tools/redirects.js`; within Cloudflare's 100 dynamic rules, the newest 100 closed PRs keep their deep links). CI stages and deploys through the shared workflows in `.github/workflows/pr-previews*.yml`; `tools/stage-previews.sh` is the by-hand equivalent ([docs/manual-deploy.md](docs/manual-deploy.md)).
 - **Deploy:** every push to `main` builds and deploys through the shared workflows. Needs the secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, plus DNS: Edit and Zone: Read on yannislam.org) and `CLOUDFLARE_ACCOUNT_ID`. A fork has neither, so its deploy fails by design.
+- **Versions:** each `main` commit that deploys gets a tag and a [GitHub Release](https://github.com/AardeYamz/lam-yan-lik/releases) named `vCCYYMMDD-HHMMSS` (UTC), with generated notes. PR previews are not tagged. When merges land close together, one deploy covers them and only the newest commit is tagged.
 
 ## Layout
 
@@ -77,7 +79,7 @@ npm run check    # verify the built pages
 | `ci.yml` | shared lint, CodeQL and dependency review; on a Dependabot PR also the build; merges Dependabot PRs that pass (patch, minor, dev-only majors) | none |
 | `deploy.yml` | tests the tools, builds and checks the pages (no deploy) | none |
 | `pr-previews.yml` | builds each open PR once per commit as an artifact `pr-<n>-<sha>`, through the shared `preview-build`; no secrets meet PR code | none |
-| `pr-previews-deploy.yml` | publishes `main` and every open PR together to Cloudflare Workers (public), through the shared `preview-deploy` | secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
+| `pr-previews-deploy.yml` | publishes `main` and every open PR together to Cloudflare Workers (public), through the shared `preview-deploy`; then tags and releases a newly deployed `main` commit | secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | `retry.yml` | re-runs a job lost with its runner, through the shared `retry-failed` | none |
 
 Shared workflows come from [infra-workflows](https://github.com/AardeYamz/infra-workflows), pinned by SHA. Jobs run on GitHub-hosted runners.

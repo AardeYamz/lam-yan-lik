@@ -4,7 +4,8 @@ name: PR previews deploy
 # Worker with static assets, public). A Worker deploy replaces all its assets, so each deploy uploads main and the newest build
 # of every open PR together; closing a PR removes it. PR builds come from pr-previews.yml. One lane: a burst of builds ends in
 # one or two deploys. Shared logic: AardeYamz/infra-workflows preview-deploy.yml. Triggers are push to main and dispatch only, so no
-# PR code ever runs where the Cloudflare token is.
+# PR code ever runs where the Cloudflare token is. Once a deploy succeeds, the release job tags the main commit and makes a
+# GitHub Release (vCCYYMMDD-HHMMSS, as v3.yannislam.org does), so a tag exists only for commits that shipped.
 on:
   workflow_dispatch:
   push:
@@ -47,3 +48,26 @@ jobs:
     secrets:
       deploy-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       deploy-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # One release per commit: a deploy that only changes the PR previews finds main already released, and a release that
+  # failed is made by the next deploy. A dispatch on another branch still deploys main, so it releases nothing.
+  release:
+    needs: deploy
+    # always(): `deploy` calls a workflow with a skippable job in it; only its own result counts.
+    if: ${{ always() && needs.deploy.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write   # creates the tag and the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Tag and release the deployed commit
+        run: |
+          # Releases are created with --target "$SHA", so target_commitish holds the commit.
+          existing=$(gh api --paginate "repos/$REPO/releases" --jq ".[] | select(.target_commitish == \"$SHA\") | .tag_name")
+          if test -n "$existing"; then echo "$SHA is already released: $existing"; exit 0; fi
+          tag="v$(date -u +%Y%m%d-%H%M%S)"
+          gh release create "$tag" --repo "$REPO" --target "$SHA" --title "$tag" --generate-notes
