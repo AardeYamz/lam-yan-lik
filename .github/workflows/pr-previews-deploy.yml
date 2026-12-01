@@ -70,4 +70,6 @@ jobs:
           existing=$(gh api --paginate "repos/$REPO/releases" --jq ".[] | select(.target_commitish == \"$SHA\") | .tag_name")
           if test -n "$existing"; then echo "$SHA is already released: $existing"; exit 0; fi
           tag="v$(date -u +%Y%m%d-%H%M%S)"
-          gh release create "$tag" --repo "$REPO" --target "$SHA" --title "$tag" --generate-notes
+          # The notes start at the latest release. Named, because GitHub's own pick was an older, backfilled one.
+          prev=$(gh api "repos/$REPO/releases/latest" --jq .tag_name)
+          gh release create "$tag" --repo "$REPO" --target "$SHA" --title "$tag" --generate-notes --notes-start-tag "$prev"
