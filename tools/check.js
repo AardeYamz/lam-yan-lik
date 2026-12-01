@@ -8,7 +8,11 @@ const dist = path.join(__dirname, '../dist');
 for (const p of ['index.html', 'stroke-order/index.html', 'copy/index.html']) {
   const html = fs.readFileSync(path.join(dist, p), 'utf8');
   let inline = 0, assets = 0;
-  for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) { new Function(m[1]); inline++; }
+  for (const [, attrs, code] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)) {
+    if (attrs.trim()) continue; // a module or external script: only the plain inline ones are parsed
+    new Function(code);
+    inline++;
+  }
   if (!inline) throw new Error(p + ': no inlined theme script');
   if (!html.includes('id="root"')) throw new Error(p + ': no React root');
   for (const m of html.matchAll(/(?:src|href)="(\.{1,2}\/[^"]+)"/g)) {
