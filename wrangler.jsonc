@@ -5,7 +5,7 @@
   "workers_dev": false,
   "preview_urls": false,
   // 林恩力.yannislam.org in punycode. A custom domain makes Cloudflare create the proxied DNS record itself.
-  // cn.yannislam.org redirects here (a Single Redirect in personal-dns); zh.yannislam.org is kept free for a translation.
+  // cn.yannislam.org redirects here (a Single Redirect in the zone's DNS config); zh.yannislam.org is kept free for a translation.
   "routes": [{ "pattern": "xn--tfr143asrf.yannislam.org", "custom_domain": true }],
   // Assets only, no Worker script.
   "assets": {
