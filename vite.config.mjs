@@ -27,6 +27,7 @@ export default defineConfig({
   build: {
     outDir: at('./dist'),
     emptyOutDir: true,
+    license: { fileName: 'licenses/dependencies.md' },   // notices of the bundled packages
     chunkSizeWarningLimit: 700,   // three.js (about 570 kB, 145 kB gzipped) is its own chunk, loaded only for the 3D view
     rolldownOptions: {
       input: { index: at('./src/pages/index.html'), 'stroke-order': at('./src/pages/stroke-order/index.html'), copy: at('./src/pages/copy/index.html') }

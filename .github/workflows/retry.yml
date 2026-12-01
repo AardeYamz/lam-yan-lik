@@ -1,7 +1,7 @@
 name: Retry failed runs
 
-# Re-runs the failed jobs of a listed workflow when a job was lost with its self-hosted runner (Docker restart, reboot,
-# lost contact), up to 3 attempts with backoff. A real failure is not re-run. Shared logic: AardeYamz/infra-workflows retry-failed.yml.
+# Re-runs the failed jobs of a listed workflow when a job was lost with its runner (shutdown signal, lost contact), up to
+# 3 attempts with backoff. A real failure is not re-run. Shared logic: AardeYamz/infra-workflows retry-failed.yml.
 # workflow_run runs the default branch's copy of this file and only calls `gh run rerun`; no PR code is checked out.
 on: # zizmor: ignore[dangerous-triggers]
   workflow_run:
@@ -17,3 +17,4 @@ jobs:
     uses: AardeYamz/infra-workflows/.github/workflows/retry-failed.yml@dc0da14f91c41822e3447a277c6ed28465141930 # v1.5.13
     with:
       max-attempts: 3
+      runs-on: ubuntu-26.04
