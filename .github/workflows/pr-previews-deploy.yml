@@ -23,10 +23,11 @@ jobs:
       contents: read
       actions: read          # lists runs and downloads their artifacts
       pull-requests: write   # comments the preview links
-    uses: AardeYamz/infra-workflows/.github/workflows/preview-deploy.yml@dc0da14f91c41822e3447a277c6ed28465141930 # v1.5.13
+    uses: AardeYamz/infra-workflows/.github/workflows/preview-deploy.yml@89d412ce5ee737921603d8faee7488c982f7b606 # v1.5.15
     with:
       build-workflow: pr-previews.yml
       provider: cloudflare
+      keep-routes: true   # the token may not save routes or domains: after changing them, run `wrangler triggers deploy` with a wider token
       runs-on: ubuntu-26.04
       node-version: 26
       install: npm ci
@@ -46,7 +47,7 @@ jobs:
         # keeps the rules within Cloudflare's limits).
         gh pr list --state all --limit 5000 --json number,state --jq '.[] | select(.state != "OPEN") | .number' | node tools/redirects.js > site/_redirects
     secrets:
-      deploy-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      deploy-token: ${{ secrets.CLOUDFLARE_API_TOKEN_SCOPED }}   # Editor on the lam-yan-lik Worker only
       deploy-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   # One release per commit: a deploy that only changes the PR previews finds main already released, and a release that

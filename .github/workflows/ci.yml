@@ -22,7 +22,7 @@ jobs:
       pull-requests: read     # lists a PR's changed files
       security-events: write  # zizmor and CodeQL upload SARIF
       actions: read
-    uses: AardeYamz/infra-workflows/.github/workflows/ci.yml@dc0da14f91c41822e3447a277c6ed28465141930 # v1.5.13
+    uses: AardeYamz/infra-workflows/.github/workflows/ci.yml@89d412ce5ee737921603d8faee7488c982f7b606 # v1.5.15
     with:
       d2: true
       # Code scanning and dependency review need a public repo.
@@ -50,7 +50,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: AardeYamz/infra-workflows/.github/workflows/dependabot-auto-merge.yml@dc0da14f91c41822e3447a277c6ed28465141930 # v1.5.13
+    uses: AardeYamz/infra-workflows/.github/workflows/dependabot-auto-merge.yml@89d412ce5ee737921603d8faee7488c982f7b606 # v1.5.15
     with:
       runs-on: ubuntu-26.04
 
@@ -62,7 +62,7 @@ jobs:
     permissions:
       contents: read   # the called workflow's top-level permissions ask for it
       actions: write
-    uses: AardeYamz/infra-workflows/.github/workflows/dispatch-after-merge.yml@dc0da14f91c41822e3447a277c6ed28465141930 # v1.5.13
+    uses: AardeYamz/infra-workflows/.github/workflows/dispatch-after-merge.yml@89d412ce5ee737921603d8faee7488c982f7b606 # v1.5.15
     with:
       workflows: pr-previews-deploy.yml
       runs-on: ubuntu-26.04
