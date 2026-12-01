@@ -113,6 +113,9 @@ npx wrangler@4 deployments list
 npx wrangler@4 rollback <version-id>
 ```
 
+The [releases](https://github.com/AardeYamz/lam-yan-lik/releases) say which commit each version of `main` was. A deploy by hand
+makes none: the next deploy from Actions tags `main` if that commit has no release yet.
+
 ## Log out
 
 ```bash
