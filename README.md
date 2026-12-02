@@ -61,7 +61,7 @@ wrangler.jsonc    Cloudflare Worker config
 |---|---|
 | [infra-workflows](https://github.com/AardeYamz/infra-workflows) | shared CI workflows |
 
-The theme, the zone's DNS and the Cloudflare token are managed in private repositories.
+The theme, the zone's DNS and the Cloudflare token are managed in other repositories.
 
 ## Commands
 
@@ -88,6 +88,6 @@ Shared workflows come from [infra-workflows](https://github.com/AardeYamz/infra-
 
 - [docs/manual-deploy.md](docs/manual-deploy.md): deploying by hand when Actions cannot run.
 
-## License
+## Third-party licences
 
-Code is [MIT](LICENSE). The stroke data is under the [Arphic Public License](licenses/ARPHICPL.TXT), and other third-party parts keep their own licences: [NOTICE.md](NOTICE.md).
+The stroke data is under the [Arphic Public License](licenses/ARPHICPL.TXT), and other third-party parts keep their own licences: [NOTICE.md](NOTICE.md).
