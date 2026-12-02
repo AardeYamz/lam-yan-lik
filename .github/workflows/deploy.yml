@@ -10,7 +10,7 @@ on:
     # closed: redeploys without the PR's preview
     types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
-  workflow_call:   # ci.yml runs this build on Dependabot PRs, so that auto-merge can wait for it
+  workflow_call:   # ci.yml runs this build on Dependabot PRs, so that automerge.yml waits for it
 
 permissions:
   contents: read
