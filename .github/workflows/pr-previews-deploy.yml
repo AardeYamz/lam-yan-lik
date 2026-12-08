@@ -4,7 +4,8 @@ name: PR previews deploy
 # Worker with static assets, public). A Worker deploy replaces all its assets, so each deploy uploads main and the newest build
 # of every open PR together; closing a PR removes it. PR builds come from pr-previews.yml. One lane: a burst of builds ends in
 # one or two deploys. Shared logic: AardeYamz/infra-workflows preview-deploy.yml. Triggers are push to main and dispatch only, so no
-# PR code ever runs where the Cloudflare token is.
+# PR code ever runs where the Cloudflare token is. Once a deploy succeeds, the release job tags the main commit and makes a
+# GitHub Release (vCCYYMMDD-HHMMSS, as v3.yannislam.org does), so a tag exists only for commits that shipped.
 on:
   workflow_dispatch:
   push:
@@ -22,9 +23,12 @@ jobs:
       contents: read
       actions: read          # lists runs and downloads their artifacts
       pull-requests: write   # comments the preview links
-    uses: AardeYamz/infra-workflows/.github/workflows/preview-deploy.yml@dc0da14f91c41822e3447a277c6ed28465141930 # v1.5.13
+    uses: AardeYamz/infra-workflows/.github/workflows/preview-deploy.yml@6e259c651589e87d1f7129c67167edb616bcbd0f # v1.11.0
     with:
       build-workflow: pr-previews.yml
+      provider: cloudflare
+      keep-routes: true   # the token may not save routes or domains: after changing them, run `wrangler triggers deploy` with a wider token
+      runs-on: ubuntu-26.04
       node-version: 26
       install: npm ci
       # build.js stages site/ (dist/ plus the root _headers). The deploy stages into site/ too and cannot copy a folder
@@ -42,9 +46,31 @@ jobs:
         # A closed or merged PR's preview is gone, so send its old link to the home page instead of a 404 (tools/redirects.js
         # keeps the rules within Cloudflare's limits).
         gh pr list --state all --limit 5000 --json number,state --jq '.[] | select(.state != "OPEN") | .number' | node tools/redirects.js > site/_redirects
-      deploy-command: |
-        test -n "$DEPLOY_TOKEN" && test -n "$DEPLOY_ACCOUNT_ID" || { echo "::error::Set the repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-        CLOUDFLARE_API_TOKEN="$DEPLOY_TOKEN" CLOUDFLARE_ACCOUNT_ID="$DEPLOY_ACCOUNT_ID" npx --yes wrangler@4.169.1 deploy
     secrets:
-      deploy-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      deploy-token: ${{ secrets.CLOUDFLARE_API_TOKEN_SCOPED }}   # Editor on the lam-yan-lik Worker only
       deploy-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # One release per commit: a deploy that only changes the PR previews finds main already released, and a release that
+  # failed is made by the next deploy. A dispatch on another branch still deploys main, so it releases nothing.
+  release:
+    needs: deploy
+    # always(): `deploy` calls a workflow with a skippable job in it; only its own result counts.
+    if: ${{ always() && needs.deploy.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write   # creates the tag and the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Tag and release the deployed commit
+        run: |
+          # Releases are created with --target "$SHA", so target_commitish holds the commit.
+          existing=$(gh api --paginate "repos/$REPO/releases" --jq ".[] | select(.target_commitish == \"$SHA\") | .tag_name")
+          if test -n "$existing"; then echo "$SHA is already released: $existing"; exit 0; fi
+          tag="v$(date -u +%Y%m%d-%H%M%S)"
+          # The notes start at the latest release. Named, because GitHub's own pick was an older, backfilled one.
+          prev=$(gh api "repos/$REPO/releases/latest" --jq .tag_name)
+          gh release create "$tag" --repo "$REPO" --target "$SHA" --title "$tag" --generate-notes --notes-start-tag "$prev"

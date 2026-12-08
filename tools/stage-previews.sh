@@ -13,14 +13,15 @@ tmp="${RUNNER_TEMP:-$(mktemp -d)}"
 node tools/build.js --site
 test -f site/index.html
 
-prs="${PREVIEW_PRS:-$(gh pr list --state open --limit 1000 --json number --jq '.[].number')}"
+# This builds each PR on this machine, so fork PRs are left out. Naming one in PREVIEW_PRS runs its code here.
+prs="${PREVIEW_PRS:-$(gh pr list --state open --limit 1000 --json number,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | .number')}"
 for n in $prs; do
   git fetch --quiet origin "pull/$n/head"
   sha=$(git rev-parse --short FETCH_HEAD)
   dir="$tmp/pr-$n"
   rm -rf "$dir"
   git worktree add --detach "$dir" FETCH_HEAD >/dev/null
-  if (cd "$dir" && node tools/build.js --site) && test -f "$dir/site/index.html"; then
+  if (cd "$dir" && env -u GH_TOKEN -u CLOUDFLARE_API_TOKEN node tools/build.js --site) && test -f "$dir/site/index.html"; then
     mkdir -p "site/pr-$n"
     # The PR's pages only; its _headers would be ignored here anyway (the root one covers /pr-*).
     cp -r "$dir/site/." "site/pr-$n/"

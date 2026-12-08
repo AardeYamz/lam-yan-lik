@@ -1,6 +1,5 @@
 # Weekly, grouped (one PR per ecosystem per week), with a 7-day cooldown on new releases. Patch and minor updates that pass
 # CI are merged by the auto-merge job in .github/workflows/ci.yml.
-# Dependabot runs on standard GitHub-hosted runners (repository setting "Runner type"); the self-hosted runners have no Docker.
 version: 2
 updates:
   - package-ecosystem: github-actions

@@ -1,0 +1,29 @@
+name: Dependabot auto-merge
+
+# Merges a safe Dependabot PR once CI passed on it, as the AardeYamz automation App with a token from the token broker
+# (AardeYamz/infra-token-broker, repo variable BROKER_URL), so the merge's push to main starts the build and deploy by
+# itself. Safe: patch or minor bumps, and major bumps of dev-only dependencies; every commit on the PR must be Dependabot's
+# and verified. Runs main's copy (workflow_run), never the PR's. Without a broker token it merges with GITHUB_TOKEN and
+# dispatches the deploy, as before. Shared logic: AardeYamz/infra-workflows automerge-broker.yml.
+on: # zizmor: ignore[dangerous-triggers]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.actor.login == 'dependabot[bot]'
+    permissions:
+      contents: write        # merges, when the broker gives no token
+      pull-requests: write   # reads the PR; comments
+      actions: write         # dispatches the deploy after a GITHUB_TOKEN merge
+      id-token: write        # proves to the broker which repo and workflow this is
+    uses: AardeYamz/infra-workflows/.github/workflows/automerge-broker.yml@6e259c651589e87d1f7129c67167edb616bcbd0f # v1.11.0
+    with:
+      broker-url: ${{ vars.BROKER_URL }}
+      fallback-dispatch: pr-previews-deploy.yml
+      runs-on: ubuntu-26.04

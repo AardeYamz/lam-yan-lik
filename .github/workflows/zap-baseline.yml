@@ -1,0 +1,22 @@
+name: ZAP baseline
+
+# Weekly passive OWASP ZAP scan of the live site (missing security headers, cookie flags, mixed content). The report
+# is kept in one issue, "ZAP baseline: https://xn--tfr143asrf.yannislam.org", and as the zap-baseline artifact (AardeYamz/infra-workflows
+# zap-baseline.yml). Nothing is attacked: the baseline scan only crawls and reads responses.
+on:
+  schedule:
+    - cron: '41 7 * * 1' # Mondays 7:41 AM Eastern
+      timezone: America/New_York
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    permissions:
+      contents: read
+      issues: write # the report issue
+    uses: AardeYamz/infra-workflows/.github/workflows/zap-baseline.yml@652f82269e939cdd4f46d9622e2a85ee80ffde08 # v1.15.0
+    with:
+      target: https://xn--tfr143asrf.yannislam.org

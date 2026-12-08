@@ -20,6 +20,10 @@ if (!fs.existsSync(path.join(root, 'node_modules/vite'))) execSync('npm ci --no-
   const { build } = await import('vite');
   await build({ configFile: path.join(root, 'vite.config.mjs'), logLevel: 'warn' });
   const dist = path.join(root, 'dist');
+  // The stroke data's licence has to travel with every copy of it, the site included (NOTICE.md).
+  fs.cpSync(path.join(root, 'licenses'), path.join(dist, 'licenses'), { recursive: true });
+  fs.copyFileSync(path.join(root, 'NOTICE.md'), path.join(dist, 'licenses/NOTICE.md'));
+  fs.copyFileSync(path.join(root, 'LICENSE'), path.join(dist, 'licenses/LICENSE'));
   for (const p of PAGES) {
     if (!fs.existsSync(path.join(dist, p))) throw new Error('dist/' + p + ' was not built');
     console.log(`dist/${p} ${fs.statSync(path.join(dist, p)).size} bytes`);
