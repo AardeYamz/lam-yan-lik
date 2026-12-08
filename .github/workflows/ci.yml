@@ -32,6 +32,15 @@ jobs:
       dependency-review-severity: high
       runs-on: ubuntu-26.04  # public repo: GitHub-hosted runner
 
+  # Fails while the repo has more than 40 branches and comments which to delete. Its own job, so that it alone can write
+  # to the PR; it checks out nothing. Required check: branch-limit / Branch limit.
+  branch-limit:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write   # comments which branches to delete
+    uses: AardeYamz/infra-workflows/.github/workflows/branch-limit.yml@5317ac5d92bb59b9ba8803583c8a66b081e6025a # v1.16.6
+
   # A Dependabot PR also runs the build from deploy.yml here, because automerge.yml merges only after this whole workflow passed.
   build:
     if: >-
