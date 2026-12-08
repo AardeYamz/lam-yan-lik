@@ -17,7 +17,12 @@ permissions:
 
 jobs:
   build:
-    if: github.event.action != 'closed'   # a closed PR has nothing to build; pr-previews.yml drops its preview
+    if: github.event.action != 'closed'
+    # A new commit on a PR cancels that PR's older build, so the newest one starts at once. The workflow name keeps the run
+    # that ci.yml calls (Dependabot PRs) apart from this workflow's own run. Pushes to main are never cancelled.
+    concurrency:
+      group: ${{ github.workflow }}-build-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}   # a closed PR has nothing to build; pr-previews.yml drops its preview
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
