@@ -16,8 +16,10 @@ svg.name .box{fill:var(--md-sys-color-surface-container);stroke:var(--md-sys-col
 :root[data-theme="dark"]{--name-glow:rgba(255,176,32,.09)}
 .home svg.name{width:min(96vw,1200px);overflow:visible;filter:drop-shadow(0 .4rem 1.2rem var(--name-glow))}
 .home svg.name.v{width:auto;height:calc(100svh - 11rem);max-width:96vw}
-.links{position:fixed;left:50%;bottom:max(1.5rem,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;display:flex;gap:.75rem;white-space:nowrap}
+.links{position:fixed;left:0;right:0;bottom:max(1.5rem,env(safe-area-inset-bottom));margin:0 auto;width:fit-content;max-width:calc(100% - 1rem);z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:.75rem;white-space:nowrap}
 .links .yl-btn{background:var(--md-sys-color-surface)}
+.links .play{display:inline-flex;align-items:center;justify-content:center}
+.links .play svg{width:1.1em;height:1.1em;fill:currentColor}
 /* 2D / 3D: two buttons joined into one control; the pressed one is filled. */
 .seg{display:flex}
 .seg .yl-btn{border-radius:0;min-width:3.25rem}
@@ -41,3 +43,12 @@ main.copy{gap:1.25rem;padding:1.5rem var(--yl-gutter,1rem) 3rem}
 .copyrow{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;justify-content:center;width:min(100%,40rem)}
 .copylabel{flex:0 0 5rem;font:400 .875rem var(--yl-mono);color:var(--md-sys-color-on-surface-variant)}
 .copytext{flex:1 1 auto;font-size:clamp(1.75rem,8vw,3rem);user-select:all;word-break:break-word}
+
+/* Phones: a 2 x 2 grid with equal cells; the name gives up the height the second row takes. */
+@media (max-width:700px){
+  .links{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+  .links .yl-btn{justify-content:center;text-align:center}
+  .links .seg .yl-btn{flex:1}
+  .home svg.name.v{height:calc(100svh - 14rem)}
+  .stage3d{height:calc(100svh - 13rem)}
+}
