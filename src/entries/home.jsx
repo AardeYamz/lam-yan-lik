@@ -21,20 +21,25 @@ function Home() {
   // On phones the name runs downwards, like traditional Chinese writing, sized to fit the screen.
   const v = useMediaQuery('(max-width: 700px)');
   const [view, setView] = useState(savedView);
+  // WCAG 2.2.2: the loop can be stopped. Under reduced motion nothing moves, so there is no button.
+  const still = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const [paused, setPaused] = useState(false);
   const pick = next => {
     setView(next);
+    setPaused(false);   // a view mounted paused would stay blank
     try { localStorage.setItem(KEY, next); } catch { }
   };
-  const flat = <NameSvg viewBox={v ? '-60 -40 1144 3312' : '-60 -40 3392 1100'} label="林恩力" gap={60} vertical={v} tilt={v ? TILT_V : TILT_H} loop speed={.45} />;
+  const flat = <NameSvg viewBox={v ? '-60 -40 1144 3312' : '-60 -40 3392 1100'} label="林恩力" gap={60} vertical={v} tilt={v ? TILT_V : TILT_H} loop speed={.45} paused={paused} />;
   return (
     <main className={'home' + (view === '3D' ? ' is3d' : '')}>
-      {view === '3D' ? <Suspense fallback={<div className="stage3d" />}><Name3D fallback={flat} /></Suspense> : flat}
+      {view === '3D' ? <Suspense fallback={<div className="stage3d" />}><Name3D fallback={flat} paused={paused} /></Suspense> : flat}
       <nav className="links">
         <div className="seg" role="group" aria-label="View">
           {VIEWS.map(name => (
             <button key={name} type="button" className="yl-btn" aria-pressed={view === name} onClick={() => pick(name)}>{name}</button>
           ))}
         </div>
+        {!still && <button type="button" className="yl-btn" onClick={() => setPaused(p => !p)}>{paused ? 'Resume' : 'Pause'}</button>}
         <a className="yl-btn" href="stroke-order/">Stroke order &rarr;</a>
         <a className="yl-btn" href="copy/">Copy name</a>
       </nav>
