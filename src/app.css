@@ -18,6 +18,8 @@ svg.name .box{fill:var(--md-sys-color-surface-container);stroke:var(--md-sys-col
 .home svg.name.v{width:auto;height:calc(100svh - 11rem);max-width:96vw}
 .links{position:fixed;left:0;right:0;bottom:max(1.5rem,env(safe-area-inset-bottom));margin:0 auto;width:fit-content;max-width:calc(100% - 1rem);z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:.75rem;white-space:nowrap}
 .links .yl-btn{background:var(--md-sys-color-surface)}
+.links .play{display:inline-flex;align-items:center;justify-content:center}
+.links .play svg{width:1.1em;height:1.1em;fill:currentColor}
 /* 2D / 3D: two buttons joined into one control; the pressed one is filled. */
 .seg{display:flex}
 .seg .yl-btn{border-radius:0;min-width:3.25rem}
