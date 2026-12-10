@@ -44,8 +44,8 @@ function Home() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paused ? 'M8 5v14l11-7z' : 'M6 5h4v14H6zM14 5h4v14h-4z'} /></svg>
           </button>
         )}
-        <a className="yl-btn" href="stroke-order/">Stroke order &rarr;</a>
         <a className="yl-btn" href="copy/">Copy name</a>
+        <a className="yl-btn" href="stroke-order/">Stroke order &rarr;</a>
       </nav>
     </main>
   );
