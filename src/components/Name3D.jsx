@@ -231,7 +231,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function start(host, labels) {
+function start(host, labels, paused) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   host.prepend(renderer.domElement);
@@ -459,10 +459,16 @@ function start(host, labels) {
 
   // Reduced motion: the finished name with its three words, no movement.
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const t0 = performance.now();
-  const tick = () => frame(still ? morphAt - 1 : (performance.now() - t0) % total, still);
+  let elapsed = 0, last = performance.now();                    // time played: it stands still while paused
+  const tick = () => frame(still ? morphAt - 1 : elapsed % total, still);
   let raf = 0;
-  const loop = () => { tick(); raf = requestAnimationFrame(loop); };
+  const loop = () => {
+    const now = performance.now();
+    if (!paused.current) elapsed += now - last;
+    last = now;
+    tick();
+    raf = requestAnimationFrame(loop);
+  };
 
   backdrop();
   resize();
@@ -485,11 +491,13 @@ function start(host, labels) {
 }
 
 // fallback: what to show where WebGL is not available (the flat name).
-export default function Name3D({ fallback = null }) {
+export default function Name3D({ fallback = null, paused = false }) {
   const host = useRef(null);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    try { return start(host.current, [...host.current.querySelectorAll('.meaning')]); } catch (e) { console.error(e); setFailed(true); }
+    try { return start(host.current, [...host.current.querySelectorAll('.meaning')], pausedRef); } catch (e) { console.error(e); setFailed(true); }
   }, []);
   if (failed) return fallback;
   return (
