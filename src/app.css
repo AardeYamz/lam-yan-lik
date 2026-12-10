@@ -43,3 +43,12 @@ main.copy{gap:1.25rem;padding:1.5rem var(--yl-gutter,1rem) 3rem}
 .copyrow{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;justify-content:center;width:min(100%,40rem)}
 .copylabel{flex:0 0 5rem;font:400 .875rem var(--yl-mono);color:var(--md-sys-color-on-surface-variant)}
 .copytext{flex:1 1 auto;font-size:clamp(1.75rem,8vw,3rem);user-select:all;word-break:break-word}
+
+/* Phones: one control per row, all the same width; the name gives up the height the stack takes. */
+@media (max-width:700px){
+  .links{flex-direction:column;gap:.5rem;min-width:12rem}
+  .links .yl-btn{justify-content:center;text-align:center}
+  .links .seg .yl-btn{flex:1}
+  .home svg.name.v{height:calc(100svh - 18rem)}
+  .stage3d{height:calc(100svh - 17rem)}
+}
