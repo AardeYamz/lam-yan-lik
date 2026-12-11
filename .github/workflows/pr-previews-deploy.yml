@@ -37,12 +37,14 @@ jobs:
       main-output: main-site
       pr-path: pr-{n}
       preview-url: https://cn.yannisl.am/pr-{n}/
+      index-path: pulls   # the list of the open PRs' previews (shared preview-index)
+      index-title: PR previews
       stage-command: |
         test -f site/index.html
         # A PR's own _headers would be ignored here (the root one covers /pr-*).
         rm -f site/pr-*/_headers
         # Previews are not for search engines. Appended to the root rules build.js wrote.
-        printf '/pr-*\n  X-Robots-Tag: noindex, nofollow\n' >> site/_headers
+        printf '/pr-*\n  X-Robots-Tag: noindex, nofollow\n/pulls/*\n  X-Robots-Tag: noindex, nofollow\n' >> site/_headers
         # A closed or merged PR's preview is gone, so send its old link to the home page instead of a 404 (tools/redirects.js
         # keeps the rules within Cloudflare's limits).
         gh pr list --state all --limit 5000 --json number,state --jq '.[] | select(.state != "OPEN") | .number' | node tools/redirects.js > site/_redirects
