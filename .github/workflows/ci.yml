@@ -22,7 +22,7 @@ jobs:
       pull-requests: read     # lists a PR's changed files
       security-events: write  # zizmor and CodeQL upload SARIF
       actions: read
-    uses: AardeYamz/infra-workflows/.github/workflows/ci.yml@0539bf956d301bdaade73d166e6041024e6241b5 # v1.19.1
+    uses: AardeYamz/infra-workflows/.github/workflows/ci.yml@7d92abca45c378975df81a60aaa93d6f783f74d8 # v1.20.0
     with:
       d2: true
       # Code scanning and dependency review need a public repo.
@@ -39,7 +39,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write   # comments which branches to delete
-    uses: AardeYamz/infra-workflows/.github/workflows/branch-limit.yml@0539bf956d301bdaade73d166e6041024e6241b5 # v1.19.1
+    uses: AardeYamz/infra-workflows/.github/workflows/branch-limit.yml@7d92abca45c378975df81a60aaa93d6f783f74d8 # v1.20.0
 
   # A Dependabot PR also runs the build from deploy.yml here, because automerge.yml merges only after this whole workflow passed.
   build:
