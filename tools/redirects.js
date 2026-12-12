@@ -3,15 +3,17 @@
 // open may be given (a redirect is checked before the assets). 302: a browser should not cache a link that may be reopened.
 //
 // Cloudflare allows 2000 static rules and 100 dynamic ones (a splat), and counts every rule after the first dynamic one
-// as dynamic. So the exact links come first, for the newest 1000 PRs, then the deep links (/pr-<n>/*) of the newest 100.
+// as dynamic. So the exact links come first, for the newest 1000 PRs, then the deep links (/pull/<n>/*) of the newest 99, then one
+// splat rule that sends the old /pr-<n>/... links to /pull/<n>/... (the previews moved there).
 const STATIC_PRS = 1000; // two rules each
-const SPLAT_PRS = 100;
+const SPLAT_PRS = 99;
 
 function redirects(numbers) {
   const newest = [...new Set(numbers)].sort((a, b) => b - a);
-  const exact = newest.slice(0, STATIC_PRS).flatMap(n => [`/pr-${n} / 302`, `/pr-${n}/ / 302`]);
-  const deep = newest.slice(0, SPLAT_PRS).map(n => `/pr-${n}/* / 302`);
-  return exact.concat(deep).map(line => line + '\n').join('');
+  const exact = newest.slice(0, STATIC_PRS).flatMap(n => [`/pull/${n} / 302`, `/pull/${n}/ / 302`]);
+  const deep = newest.slice(0, SPLAT_PRS).map(n => `/pull/${n}/* / 302`);
+  if (newest.length === 0) return '';
+  return exact.concat(deep, ['/pr-* /pull/:splat 302']).map(line => line + '\n').join('');
 }
 
 module.exports = { redirects };
