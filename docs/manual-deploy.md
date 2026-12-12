@@ -2,7 +2,7 @@
 
 How to build and deploy 林恩力.yannislam.org from your own machine when GitHub Actions can't run (for example when
 Actions billing fails and jobs never start). These steps do what `.github/workflows/pr-previews-deploy.yml` does: they publish main
-at the root and every open PR at `/pr-<number>/`.
+at the root and every open PR at `/pull/<number>/`.
 
 > **A deploy replaces all of the Worker's assets.** Always stage main *and* every open PR (step 3). If you deploy a
 > plain `node tools/build.js --site`, every preview disappears. If you deploy from a PR branch, that PR's version goes
@@ -55,10 +55,10 @@ GH_TOKEN=$(gh auth token) GH_REPO=AardeYamz/lam-yan-lik bash tools/stage-preview
 The script:
 
 1. builds main into `site/` (it runs `npm ci` first if `node_modules` is missing);
-2. builds each open PR from this repository (not from forks) in a temporary worktree and copies it to `site/pr-<number>/`;
+2. builds each open PR from this repository (not from forks) in a temporary worktree and copies it to `site/pull/<number>/`;
 3. writes `site/_redirects`, which sends links to closed PRs to the home page.
 
-At the end, `ls site` should list `index.html`, `stroke-order/`, `_headers`, `_redirects`, `assets/` and one `pr-<n>/` per
+At the end, `ls site` should list `index.html`, `stroke-order/`, `_headers`, `_redirects`, `assets/` and one `pull/<n>/` per
 open PR. A PR that fails to build is skipped with a warning; the rest still deploy.
 
 To stage only some PRs, set `PREVIEW_PRS="28 29"` before the command. Building a PR runs its code on your machine: never
@@ -76,17 +76,17 @@ the domain and a `Current Version ID`.
 ## 5. Check it is live
 
 ```bash
-for p in "" stroke-order/ pr-28/; do
+for p in "" stroke-order/ pull/28/; do
   printf '/%s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' "https://xn--tfr143asrf.yannislam.org/$p"
 done
 ```
 
-Every path should return `200`. Previews are also at `https://cn.yannisl.am/pr-<number>/`.
+Every path should return `200`. Previews are also at `https://cn.yannisl.am/pull/<number>/`.
 
 CI normally comments the preview link on each PR. To do that by hand:
 
 ```bash
-gh pr comment 28 --body "**Preview:** https://cn.yannisl.am/pr-28/ (deployed manually)"
+gh pr comment 28 --body "**Preview:** https://cn.yannisl.am/pull/28/ (deployed manually)"
 ```
 
 ## Build and check without deploying

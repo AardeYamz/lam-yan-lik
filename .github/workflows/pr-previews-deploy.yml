@@ -1,6 +1,6 @@
 name: PR previews deploy
 
-# Publishes main at https://林恩力.yannislam.org (xn--tfr143asrf.yannislam.org) and every open PR at /pr-<number>/ (Cloudflare
+# Publishes main at https://林恩力.yannislam.org (xn--tfr143asrf.yannislam.org) and every open PR at /pull/<number>/ (listed at /pulls/) (Cloudflare
 # Worker with static assets, public). A Worker deploy replaces all its assets, so each deploy uploads main and the newest build
 # of every open PR together; closing a PR removes it. PR builds come from pr-previews.yml. One lane: a burst of builds ends in
 # one or two deploys. Shared logic: AardeYamz/infra-workflows preview-deploy.yml. Triggers are push to main and dispatch only, so no
@@ -23,7 +23,7 @@ jobs:
       contents: read
       actions: read          # lists runs and downloads their artifacts
       pull-requests: write   # comments the preview links
-    uses: AardeYamz/infra-workflows/.github/workflows/preview-deploy.yml@7095ca8c83ffbf5da9cadb0566264f7cd1098d7c # v1.23.0
+    uses: AardeYamz/infra-workflows/.github/workflows/preview-deploy.yml@b4b947c39d5176f187eaffec6587e85e3b7664bf # v1.24.1
     with:
       build-workflow: pr-previews.yml
       provider: cloudflare
@@ -35,16 +35,16 @@ jobs:
       # onto itself, so hand it the build under another name.
       main-build: node tools/build.js --site && mv site main-site
       main-output: main-site
-      pr-path: pr-{n}
-      preview-url: https://cn.yannisl.am/pr-{n}/
+      pr-path: pull/{n}
+      preview-url: https://cn.yannisl.am/pull/{n}/
       index-path: pulls   # the list of the open PRs' previews (shared preview-index)
       index-title: PR previews
       stage-command: |
         test -f site/index.html
-        # A PR's own _headers would be ignored here (the root one covers /pr-*).
-        rm -f site/pr-*/_headers
+        # A PR's own _headers would be ignored here (the root one covers /pull/*).
+        rm -f site/pull/*/_headers
         # Previews are not for search engines. Appended to the root rules build.js wrote.
-        printf '/pr-*\n  X-Robots-Tag: noindex, nofollow\n/pulls/*\n  X-Robots-Tag: noindex, nofollow\n' >> site/_headers
+        printf '/pull/*\n  X-Robots-Tag: noindex, nofollow\n/pulls/*\n  X-Robots-Tag: noindex, nofollow\n' >> site/_headers
         # A closed or merged PR's preview is gone, so send its old link to the home page instead of a 404 (tools/redirects.js
         # keeps the rules within Cloudflare's limits).
         gh pr list --state all --limit 5000 --json number,state --jq '.[] | select(.state != "OPEN") | .number' | node tools/redirects.js > site/_redirects
