@@ -1,4 +1,4 @@
-# lam-yan-lik
+# 林恩力 (Lam Yan Lik) Written Stroke by Stroke (lam-yan-lik)
 
 [![CI](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/ci.yml/badge.svg)](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/ci.yml)
 [![Build and deploy](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/deploy.yml/badge.svg)](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/deploy.yml)
