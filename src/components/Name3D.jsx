@@ -2,7 +2,9 @@
 //
 // Writing. The printed outlines are not used. Each stroke is redrawn as a ribbon of tinted glass along a smooth curve
 // through its median: heavy where the brush lands, thinning as it lifts, corners rounded off. Between strokes the brush
-// lifts off the page for a moment (longer between characters); nothing joins one stroke to the next.
+// lifts off the page for a moment (longer between characters); nothing joins one stroke to the next. Behind the name is a
+// painted landscape of what it means (src/lib/backdrop.js: a misty forest, a lotus pond, a mountain under the sun), so
+// each glass character bends the light of its own meaning; it is veiled while the particle pictures and the seal play.
 //
 // Meaning. Once written, each character breaks into soft particles that drift into a picture of its meaning:
 // 林 a forest of conifers in the wind, 恩 (grace) a lotus breathing on the water, 力 (force) a burst of energy pulsing outwards, each
@@ -13,8 +15,8 @@
 // exactly one loop, so the loop has no seam.
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CELL, CHARS, STROKES, medianLengths, readAccent, readPalette } from '../lib/name.js';
+import { paintBackdrop } from '../lib/backdrop.js';
 
 const MEANINGS = ['forest', 'grace', 'force'];
 const GAP = 60, MID_Y = 388;                    // glyph units; the glyph box runs from y -124 to 900
@@ -26,13 +28,28 @@ const RING = 16, FLAT = 0.72;                   // points around a ribbon; how m
 const LIFT = 350;                               // ms the brush is off the page between characters
 const FILL = 0.9;                               // how much of the screen's height (or width) the seal fills
 const PER_CHAR = 1700;                          // particles per character
+const BACK_Z = 1.6;                             // how far behind the name the landscape hangs (world units: one character is 1)
+const VEIL_PIC = 0.6, VEIL_SEAL = 0.88;         // how much the landscape fades into the page under the pictures, and the seal
 
-// Glass: light passes through the ribbon (tinted by the stroke's color) and a soft studio room is reflected in its
-// clear-coated surface, strongest at the edges. thickness is in glyph units, so thick strokes bend the light more.
+// Glass: clear, polished and thick, so the landscape behind is bent (and split into its colors at the edges) as it
+// passes through. The stroke's color tints the glass from inside, deeper where it is thicker (attenuation), rather than
+// painting its surface; the landscape and three softboxes are reflected in its clear coat. thickness is in glyph units,
+// attenuationDistance in world units (one character).
 const glass = () => new THREE.MeshPhysicalMaterial({
-  metalness: 0, roughness: 0.1, transmission: 1, thickness: 120, ior: 1.5, dispersion: 2,
-  clearcoat: 1, clearcoatRoughness: 0.04, specularIntensity: 1, envMapIntensity: 1.3, emissiveIntensity: 0.32, iridescence: 0.6, iridescenceIOR: 1.3, transparent: true,
+  metalness: 0, roughness: 0.02, transmission: 1, thickness: 170, ior: 1.52, dispersion: 5, attenuationDistance: 0.35,
+  clearcoat: 1, clearcoatRoughness: 0.02, specularIntensity: 1, envMapIntensity: 1.5, emissiveIntensity: 0.06, iridescence: 0.2, iridescenceIOR: 1.3, transparent: true,
 });
+
+// The landscape, as an opaque plane filling the view: glass only shows what is drawn behind it. Towards the edges of the
+// stage, and by uVeil, it fades into the page's own background.
+const BACK_VERT = `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const BACK_FRAG = `
+uniform sampler2D map; uniform float uVeil; uniform vec3 uBg; varying vec2 vUv;
+void main() {
+  float edge = smoothstep(0.0, 0.07, vUv.x) * smoothstep(1.0, 0.93, vUv.x) * smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
+  gl_FragColor = vec4(mix(uBg, texture2D(map, vUv).rgb, edge * (1.0 - uVeil)), 1.0);
+  #include <colorspace_fragment>
+}`;
 
 function shapeFrom(d) {
   const shape = new THREE.Shape(), tok = d.match(/[MLQCZ]|-?\d+(?:\.\d+)?/g);
@@ -218,15 +235,46 @@ function start(host, labels, paused) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   host.prepend(renderer.domElement);
-  // Opaque, in the page's own background color: glass needs something solid behind it to let through.
-  const backdrop = () => renderer.setClearColor(new THREE.Color(getComputedStyle(document.body).backgroundColor), 1);
-  backdrop();
-
-  const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment();
-  scene.environment = pmrem.fromScene(room, 0.04).texture;   // what the glass reflects
-  room.dispose(); pmrem.dispose();
+  const scene = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer);
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
+  const backMat = new THREE.ShaderMaterial({ vertexShader: BACK_VERT, fragmentShader: BACK_FRAG, depthWrite: false,
+    uniforms: { map: { value: null }, uVeil: { value: 0 }, uBg: { value: new THREE.Color() } } });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), backMat);
+  back.position.z = -BACK_Z; back.renderOrder = -1; scene.add(back);
+  const canvasTexture = canvas => { const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
+
+  // What the glass reflects: the same three panels wrapped round a sphere, and three bright softboxes for highlights.
+  function environment(night) {
+    const pano = document.createElement('canvas'); pano.width = 1024; pano.height = 512;
+    paintBackdrop(pano, { dark: night });
+    const env = new THREE.Scene(), tex = canvasTexture(pano), made = [];
+    const add = (geo, mat, at) => { const m = new THREE.Mesh(geo, mat); if (at) { m.position.set(...at); m.lookAt(0, 0, 0); } env.add(m); made.push(m); };
+    add(new THREE.SphereGeometry(10, 48, 24), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide }));
+    for (const [at, sw, sh, i] of [[[-4, 5, 5], 4, 2, 7], [[6, 1, 3], 1.4, 4, 3.5], [[0, -3, 6], 7, 0.5, 1.6]])
+      add(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ color: new THREE.Color(i, i, i), side: THREE.DoubleSide }), at);
+    const out = pmrem.fromScene(env, 0.02).texture;
+    made.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); tex.dispose();
+    return out;
+  }
+
+  // The page's background (re-read when the theme toggles): the clear color, what the landscape fades into, and
+  // whether to paint it by day or by night.
+  let dark = null, paintedFor = '';
+  function backdrop() {
+    const bg = new THREE.Color(getComputedStyle(document.body).backgroundColor), hsl = {};
+    renderer.setClearColor(bg, 1); backMat.uniforms.uBg.value.copy(bg);
+    const night = bg.getHSL(hsl).l < 0.5;
+    if (night !== dark) { dark = night; scene.environment?.dispose(); scene.environment = environment(night); }
+  }
+  // Paints the landscape at the stage's size (a new texture each time: the canvas changes size).
+  function paint(stacked) {
+    const k = Math.min(devicePixelRatio, 1.5), pw = Math.min(2048, Math.round(w * k)), ph = Math.min(2048, Math.round(h * k)), key = [pw, ph, stacked, dark].join();
+    if (key === paintedFor) return;
+    paintedFor = key;
+    const c = document.createElement('canvas'); c.width = pw; c.height = ph;
+    paintBackdrop(c, { stacked, dark });
+    backMat.uniforms.map.value?.dispose(); backMat.uniforms.map.value = canvasTexture(c);
+  }
   // Soft light: mostly even sky light, a gentle key from the upper left and a faint fill, so the ribbons shade without glare.
   scene.add(new THREE.HemisphereLight(0xffffff, 0xa9b0c4, 2.1));
   const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(-2, 3, 5); scene.add(key);
@@ -308,10 +356,17 @@ function start(host, labels, paused) {
   }
 
   const cStroke = new THREE.Color(), cPic = new THREE.Color(), spot = new THREE.Vector3();
+  const white = new THREE.Color(1, 1, 1), hsl = {};
   function recolor() {
     const p = readPalette();
+    // The stroke's color is the tint inside the glass, lifted to a light shade of its hue (the theme's inks are nearly
+    // black, which would make opaque glass); the surface only takes a little of it, and a faint glow.
+    segs.forEach(s => {
+      s.mat.attenuationColor.set(p[s.n % 6]).getHSL(hsl);
+      s.mat.attenuationColor.setHSL(hsl.h, Math.min(1, hsl.s * 1.2), THREE.MathUtils.clamp(hsl.l, 0.6, 0.78));
+      s.mat.color.copy(white).lerp(s.mat.attenuationColor, 0.25); s.mat.emissive.set(p[s.n % 6]);
+    });
     sealColor.set(readAccent() || SEAL_FALLBACK);                                              // the seal, in the theme's orange
-    segs.forEach(s => { s.mat.color.set(p[s.n % 6]); s.mat.emissive.copy(s.mat.color); });   // a faint glow of its own color
   }
 
   let w = 0, h = 0, vertical = null;
@@ -327,6 +382,10 @@ function start(host, labels, paused) {
     const hw = v ? short : long, hh = v ? long : short;
     camera.position.set(0, 0, Math.max(hh / tan, hw / (tan * camera.aspect)) * 1.08);
     camera.updateProjectionMatrix();
+    // The landscape fills the view at its depth, a little over, and is painted for this size and layout.
+    const backH = 2 * (camera.position.z + BACK_Z) * tan * 1.02;
+    back.scale.set(backH * camera.aspect, backH, 1);
+    paint(v);
     // The seal fills the screen: as big as the visible height (or width, if that is tighter) allows.
     const viewH = camera.position.z * tan, edge = 10;
     grow = FILL * Math.min(viewH / ((SEAL.h / 2 + edge) / CELL), viewH * camera.aspect / ((SEAL.w / 2 + edge) / CELL));
@@ -342,6 +401,8 @@ function start(host, labels, paused) {
     // How far each character has turned into its picture (0..1), and how far the pictures have lifted away.
     const turn = CHARS.map((_, ci) => clamp01((ms - morphAt - ci * STAGGER) / MORPH)), gone = clamp01((ms - leaveAt) / LEAVE);
     const sec = (ms - morphAt) / 1000, fusing = clamp01((ms - fuseAt) / FUSE);
+    // The landscape is clear while the glass is written, half-veiled under the pictures, nearly gone behind the seal.
+    backMat.uniforms.uVeil.value = still ? 0 : mix(VEIL_PIC * ease(clamp01((ms - morphAt) / MORPH)), VEIL_SEAL, ease(fusing)) * (1 - ease(gone));
 
     head.visible = false;
     for (const s of segs) {
@@ -355,7 +416,7 @@ function start(host, labels, paused) {
         const x = p * s.rings, i = Math.min(s.rings - 1, Math.floor(x)), r = s.radiusAt(p);
         head.position.lerpVectors(s.pts[i], s.pts[i + 1], x - i);
         head.scale.set(r, r, r * FLAT);
-        head.material.color.copy(s.mat.color); head.material.emissive.copy(s.mat.color);
+        head.material.color.copy(s.mat.color); head.material.attenuationColor.copy(s.mat.attenuationColor); head.material.emissive.copy(s.mat.emissive);
         head.visible = true;
       }
     }
@@ -409,10 +470,11 @@ function start(host, labels, paused) {
     raf = requestAnimationFrame(loop);
   };
 
+  backdrop();
   resize();
   const ro = new ResizeObserver(() => { resize(); tick(); });
   ro.observe(host);
-  const onTheme = () => { backdrop(); recolor(); tick(); };
+  const onTheme = () => { backdrop(); paint(vertical); recolor(); tick(); };
   window.addEventListener('yl-themechange', onTheme);
   if (still) tick(); else loop();
 
@@ -422,6 +484,7 @@ function start(host, labels, paused) {
     window.removeEventListener('yl-themechange', onTheme);
     segs.forEach(s => { s.mesh.geometry.dispose(); s.mat.dispose(); });
     head.geometry.dispose(); head.material.dispose(); pGeo.dispose(); pMat.dispose(); scene.environment.dispose();
+    back.geometry.dispose(); backMat.uniforms.map.value?.dispose(); backMat.dispose(); pmrem.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   };
