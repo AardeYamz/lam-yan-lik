@@ -1,4 +1,6 @@
 /* Page styles on top of the shared theme (yl-theme.css, inlined into every page by the build). */
+/* Read by screen readers only: the home page's h1 has no visible text. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .yl-head > .yl-actions{flex:0 0 auto;margin-left:auto}
 main{display:flex;flex-direction:column;align-items:center}
 main.home{gap:2rem;padding:1rem var(--yl-gutter,1rem) 3rem}

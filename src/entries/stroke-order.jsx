@@ -13,7 +13,7 @@ function StrokeOrder() {
       <p className="say">林 lam4 &nbsp;&middot;&nbsp; 恩 jan1 &nbsp;&middot;&nbsp; 力 lik6</p>
       <div className="ctl">
         <a className="yl-btn" href="../">&larr; 林恩力</a>
-        <button type="button" className="yl-btn" onClick={() => setPaused(p => !p)}>{paused ? 'Resume' : 'Pause'}</button>
+        <button type="button" className="yl-btn" aria-pressed={paused} onClick={() => setPaused(p => !p)}>{paused ? 'Resume' : 'Pause'}</button>
       </div>
     </main>
   );
