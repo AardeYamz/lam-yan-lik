@@ -32,6 +32,7 @@ function Home() {
   const flat = <NameSvg viewBox={v ? '-60 -40 1144 3312' : '-60 -40 3392 1100'} label="林恩力" gap={60} vertical={v} tilt={v ? TILT_V : TILT_H} loop speed={.45} paused={paused} />;
   return (
     <main className={'home' + (view === '3D' ? ' is3d' : '')}>
+      <h1 className="sr-only">林恩力 (Lam Yan Lik)</h1>
       {view === '3D' ? <Suspense fallback={<div className="stage3d" />}><Name3D fallback={flat} paused={paused} /></Suspense> : flat}
       <nav className="links">
         <div className="seg" role="group" aria-label="View">
