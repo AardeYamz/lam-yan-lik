@@ -27,8 +27,8 @@ function cspFor(dist) {
       if (entry.isDirectory()) walk(file);
       else if (entry.name.endsWith('.html')) {
         const html = fs.readFileSync(file, 'utf8');
-        for (const [, code] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) scripts.add(hash(code));
-        for (const [, css] of html.matchAll(/<style>([\s\S]*?)<\/style>/g)) styles.add(hash(css));
+        for (const [, code] of html.matchAll(/<script>([\s\S]*?)<\/script>/gi)) scripts.add(hash(code));
+        for (const [, css] of html.matchAll(/<style>([\s\S]*?)<\/style>/gi)) styles.add(hash(css));
       }
     }
   };
