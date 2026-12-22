@@ -10,9 +10,43 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
+const crypto = require('crypto');
 
 const root = path.resolve(__dirname, '..');
 const PAGES = ['index.html', 'stroke-order/index.html', 'copy/index.html', '404.html'];
+
+// The Content-Security-Policy hashes the inline <script> and <style> blocks of the built pages (the theme, which is the
+// same on every page), so the policy allows exactly those. Everything else the pages load is same-origin or the theme host.
+// Sent as Report-Only: violations show in the browser console and are not blocked until the report is clean.
+function cspFor(dist) {
+  const scripts = new Set(), styles = new Set();
+  const hash = code => "'sha256-" + crypto.createHash('sha256').update(code, 'utf8').digest('base64') + "'";
+  const walk = dir => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (entry.name.endsWith('.html')) {
+        const html = fs.readFileSync(file, 'utf8');
+        for (const [, code] of html.matchAll(/<script>([\s\S]*?)<\/script>/gi)) scripts.add(hash(code));
+        for (const [, css] of html.matchAll(/<style>([\s\S]*?)<\/style>/gi)) styles.add(hash(css));
+      }
+    }
+  };
+  walk(dist);
+  return [
+    "default-src 'none'",
+    ["script-src 'self'", ...scripts].join(' '),
+    ["style-src 'self'", ...styles].join(' '),
+    "img-src 'self' data: https://theme.yannislam.org",
+    "connect-src 'self'",
+    "font-src 'self'",
+    "manifest-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+    "object-src 'none'"
+  ].join('; ');
+}
 
 if (!fs.existsSync(path.join(root, 'node_modules/vite'))) execSync('npm ci --no-audit --no-fund', { cwd: root, stdio: 'inherit' });
 
@@ -32,7 +66,16 @@ if (!fs.existsSync(path.join(root, 'node_modules/vite'))) execSync('npm ci --no-
     const site = path.join(root, 'site');
     fs.rmSync(site, { recursive: true, force: true });
     fs.cpSync(dist, site, { recursive: true });
-    fs.writeFileSync(path.join(site, '_headers'), '/*\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  Cache-Control: no-cache\n');
+    const headers = [
+      'Referrer-Policy: no-referrer',
+      'X-Content-Type-Options: nosniff',
+      'Cache-Control: no-cache',
+      'Strict-Transport-Security: max-age=63072000',
+      'X-Frame-Options: DENY',
+      'Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+      'Content-Security-Policy-Report-Only: ' + cspFor(site)
+    ];
+    fs.writeFileSync(path.join(site, '_headers'), '/*\n' + headers.map(h => '  ' + h + '\n').join(''));
     console.log('staged site/');
   }
 })().catch(e => { console.error(e); process.exit(1); });
