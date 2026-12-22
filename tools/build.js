@@ -12,7 +12,7 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 const root = path.resolve(__dirname, '..');
-const PAGES = ['index.html', 'stroke-order/index.html', 'copy/index.html'];
+const PAGES = ['index.html', 'stroke-order/index.html', 'copy/index.html', '404.html'];
 
 if (!fs.existsSync(path.join(root, 'node_modules/vite'))) execSync('npm ci --no-audit --no-fund', { cwd: root, stdio: 'inherit' });
 
