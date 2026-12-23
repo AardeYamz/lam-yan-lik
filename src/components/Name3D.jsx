@@ -8,8 +8,8 @@
 // 林 a forest of conifers in the wind, 恩 (grace) a lotus breathing on the water, 力 (force) a burst of energy pulsing outwards, each
 // with its word underneath.
 //
-// Fusing. The three pictures are swept into one whirl and build a person from the waist up: a portrait in points
-// (src/lib/portrait.js), standing in the forest, with the lotus at the heart and the burst of energy shining behind.
+// Fusing. The three pictures are swept into one whirl and build a person from the waist up: a bust in points
+// (src/lib/portrait.js), turning from side to side under a warm light in the theme's colors, standing in the forest, with the lotus at the heart and the burst of energy shining behind.
 //
 // Signing. The portrait and everything round it then whirl together and settle as the name again, as an orange seal filling
 // the screen, the way a signed piece of calligraphy ends. The seal lifts away and the writing restarts. The scene sways
@@ -17,19 +17,20 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { CELL, CHARS, STROKES, medianLengths, readAccent, readPalette } from '../lib/name.js';
+import { CELL, CHARS, STROKES, medianLengths, readAccent, readPalette, readTones } from '../lib/name.js';
 import { GROUND, HALF, HALO, HEART, LABELS, loadPortrait } from '../lib/portrait.js';
 
 const MEANINGS = ['forest', 'grace', 'force'];
 const GAP = 60, MID_Y = 388;                    // glyph units; the glyph box runs from y -124 to 900
 const TILT = [4, -2, 3];                        // degrees per character, the same loose hand as the 2D name
 const SPEED = 0.6;                              // writing speed (smaller is faster)
-const HOLD = 1200, STAGGER = 450, MORPH = 1800, SHOW = 3600, FUSE = 4400, LIVE = 5400, SIGN = 2800, STAMP = 2600, LEAVE = 1300, REST = 400;   // ms
+const HOLD = 1200, STAGGER = 450, MORPH = 1800, SHOW = 3600, FUSE = 5600, LIVE = 13000, SIGN = 2800, STAMP = 2600, LEAVE = 1300, REST = 400;   // ms
 const FOV = 30;
 const RING = 16, FLAT = 0.72;                   // points around a ribbon; how much it is pressed flat against the page
 const LIFT = 350;                               // ms the brush is off the page between characters
 const PER_CHAR = 1700;                          // particles per character
 const FILL = 0.9;                               // how much of the screen's height (or width) the seal fills
+const UP = new THREE.Vector3(0, 1, 0);
 const JOIN = 0.15, FLIGHT = 0.5;                // fusing: how far apart the characters set off, and how long each takes (of FUSE)
 const BEAT = 1.5;                               // seconds between heartbeats
 
@@ -222,11 +223,17 @@ void main() {
 }`;
 
 // The portrait. Every point leaves one of the pictures, goes round the whirl and takes its place and its color in the
-// portrait, from the waist up; later it goes round once more into the seal. The dots are solid, so near ones hide far ones.
+// portrait, from the waist up; later it goes round once more into the seal.
+//
+// It is lit in the theme's colors: skin keeps its own color under a warm light, cloth runs from shadow through the theme's
+// slate to its lightest color. The light stays put while the figure turns, so it slides over the face; the burst behind adds an orange rim. On the cloth, lighter
+// dots are bigger, like a halftone. Drawn a second time as BACKING, a little larger, a little further away and a shade
+// darker, the same dots close the gaps between them, so that the far side does not show through.
 const FACE_VERT = `
-attribute vec3 aFrom; attribute vec3 aFromColor; attribute vec3 aColor; attribute vec3 aRand; attribute vec2 aSeal; attribute float aStart; attribute float aSize;
-uniform float uScale, uFuse, uSign, uGone, uWave, uGrow; uniform vec3 uHeart, uSealColor;
+attribute vec3 aFrom; attribute vec3 aFromColor; attribute vec3 aNormal; attribute vec3 aColor; attribute float aWarm; attribute vec3 aRand; attribute vec2 aSeal; attribute float aStart; attribute float aSize;
+uniform float uScale, uFuse, uSign, uGone, uWave, uGrow; uniform vec3 uHeart, uSealColor, uShadow, uWarm, uCool, uBright;
 varying float vAlpha; varying vec3 vColor;
+vec3 ramp(vec3 mid, float t) { return t < 0.5 ? mix(mix(uShadow, mid, 0.06), mid, smoothstep(0.0, 1.0, t * 2.0)) : mix(mid, uBright, min(1.0, t * 2.0 - 1.0)); }
 vec2 turn(vec2 p, float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c) * p; }
 void main() {
   float f = smoothstep(0.0, 1.0, (uFuse - aStart) / ${FLIGHT.toFixed(2)}), arc = sin(3.14159 * f);
@@ -239,10 +246,23 @@ void main() {
   p.y += 160.0 * uGrow * uGone * uGone * (0.4 + aRand.y);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = mix(mix(9.0, aSize, f), (3.5 + 2.0 * aRand.z) * uGrow, g) * uScale / -mv.z;
+  vec3 n = normalize(normalMatrix * aNormal);
+  float key = max(0.0, dot(n, normalize(vec3(-0.6, 0.45, 0.66)))), rim = pow(1.0 - min(1.0, abs(n.z)), 3.0);
   float ring = distance(position, uHeart) - uWave, pulse = exp(-ring * ring / 2600.0) * exp(-uWave / 260.0);   // the heartbeat
+  float shade = (0.35 + 1.15 * key) * (1.0 + 0.4 * pulse), tone = sqrt(dot(aColor, vec3(0.3, 0.55, 0.15))) * shade;
+  vec3 skin = aColor * shade * 1.3 * mix(vec3(1.0), uWarm / max(uWarm.r, 0.01), 0.16);
+  vec3 lit = mix(ramp(uCool, tone), skin, aWarm);
+  lit = mix(lit, uWarm, rim * mix(0.75, 0.45, aWarm) * smoothstep(-0.03, 0.06, aColor.g));
+  float wide = aSize * mix(0.8 + 0.4 * min(1.0, tone + rim), 1.0, aWarm);
+#ifdef BACKING
+  wide = aSize * 1.6; gl_Position.z += 0.0016 * gl_Position.w;
+#endif
+  gl_PointSize = mix(mix(9.0, wide, f), (3.5 + 2.0 * aRand.z) * uGrow, g) * uScale / -mv.z;
   vAlpha = smoothstep(0.0, 0.2, f) * (1.0 - uGone);
-  vColor = mix(mix(aFromColor, aColor * (1.0 + 0.5 * pulse), smoothstep(0.45, 1.0, f)), uSealColor, g * g * g);
+  vColor = mix(mix(aFromColor, lit, smoothstep(0.45, 1.0, f)), uSealColor, g * g * g);
+#ifdef BACKING
+  vAlpha = f > 0.995 && g < 0.005 ? 1.0 : 0.0; vColor = lit * 0.82;
+#endif
 }`;
 const FACE_FRAG = `
 varying float vAlpha; varying vec3 vColor;
@@ -294,9 +314,12 @@ function start(host, labels, paused) {
   const fGeo = new THREE.BufferGeometry(), heart = new THREE.Vector3(...HEART), halo = new THREE.Vector3(...HALO);
   const fMat = new THREE.ShaderMaterial({
     vertexShader: FACE_VERT, fragmentShader: FACE_FRAG, transparent: true,
-    uniforms: { uScale: pMat.uniforms.uScale, uFuse: { value: 0 }, uSign: { value: 0 }, uGone: { value: 0 }, uWave: { value: 0 }, uGrow: { value: 1 }, uHeart: { value: heart }, uSealColor: { value: new THREE.Color() } } });
+    uniforms: { uScale: pMat.uniforms.uScale, uFuse: { value: 0 }, uSign: { value: 0 }, uGone: { value: 0 }, uWave: { value: 0 }, uGrow: { value: 1 }, uHeart: { value: heart }, uSealColor: { value: new THREE.Color() },
+      uShadow: { value: new THREE.Color() }, uWarm: { value: new THREE.Color() }, uCool: { value: new THREE.Color() }, uBright: { value: new THREE.Color() } } });
   const face = new THREE.Points(fGeo, fMat);
-  face.frustumCulled = false; face.visible = false; face.renderOrder = -1; content.add(face);     // first, so it hides what is behind it
+  const backMat = fMat.clone(); backMat.uniforms = fMat.uniforms; backMat.defines = { BACKING: '' };
+  const backing = new THREE.Points(fGeo, backMat);
+  [backing, face].forEach((o, i) => { o.frustumCulled = false; o.visible = false; o.renderOrder = i - 2; content.add(o); });     // first, so they hide what is behind them
   let portrait = null, disposed = false;
 
   const weight = weights(), span = 3 * CELL + 2 * GAP;
@@ -359,7 +382,7 @@ function start(host, labels, paused) {
   // seal. Runs once the portrait has loaded, and again when the layout changes.
   function gather() {
     if (!portrait) return;
-    const { count, pos, col, size, ends } = portrait, rnd = seeded(5), src = new THREE.Vector3(), c = new THREE.Color();
+    const { count, pos, normal, col, warm, size, ends } = portrait, rnd = seeded(5), src = new THREE.Vector3(), c = new THREE.Color();
     const from = new Float32Array(count * 3), was = new Float32Array(count * 3), is = new Float32Array(count * 3), ran = new Float32Array(count * 3), start = new Float32Array(count);
     const makers = PICTURES.map(f => f(rnd));
     for (let k = 0; k < count; k++) {
@@ -370,7 +393,7 @@ function start(host, labels, paused) {
       ran.set([rnd(), rnd(), rnd()], k * 3);
       start[k] = JOIN * ci + 0.16 * rnd();
     }
-    for (const [name, arr, n] of [['position', pos, 3], ['aFrom', from, 3], ['aFromColor', was, 3], ['aColor', is, 3], ['aRand', ran, 3], ['aSeal', ends, 2], ['aStart', start, 1], ['aSize', size, 1]]) fGeo.setAttribute(name, new THREE.BufferAttribute(arr, n));
+    for (const [name, arr, n] of [['position', pos, 3], ['aFrom', from, 3], ['aFromColor', was, 3], ['aNormal', normal, 3], ['aColor', is, 3], ['aWarm', warm, 1], ['aRand', ran, 3], ['aSeal', ends, 2], ['aStart', start, 1], ['aSize', size, 1]]) fGeo.setAttribute(name, new THREE.BufferAttribute(arr, n));
   }
   // Without the portrait (it failed to load) the pictures still gather and sign the name.
   loadPortrait(seeded(3)).then(p => {
@@ -383,6 +406,9 @@ function start(host, labels, paused) {
   function recolor() {
     const p = readPalette();
     segs.forEach(s => { s.mat.color.set(p[s.n % 6]); s.mat.emissive.copy(s.mat.color); });   // a faint glow of its own color
+    // The portrait: whichever of the page's background and ink is darker is its shadow, the lighter one its highlight.
+    const { page, ink, orange, slate, bright } = readTones(), u = fMat.uniforms, light = c => new THREE.Color(c).getHSL({}).l, day = light(page) > light(ink);
+    u.uShadow.value.set(day ? ink : page); u.uBright.value.set(day ? page : bright); u.uWarm.value.set(orange); u.uCool.value.set(slate);
     sealColor.set(readAccent() || SEAL_FALLBACK);                                              // the seal, in the theme's orange
   }
 
@@ -417,10 +443,12 @@ function start(host, labels, paused) {
     const signing = clamp01((ms - signAt) / SIGN), live = sec - (fuseAt - morphAt + FUSE * 0.85) / 1000;       // live: seconds since the portrait came together
     const beat = live > 0 ? live % BEAT : 0, thump = live > 0 ? Math.exp(-beat * 7) + 0.6 * Math.exp(-(((beat - 0.28) * 9) ** 2)) : 0;
     const posed = ease(fusing) * (1 - ease(signing));
-    pivot.rotation.x = (-0.08 + 0.07 * Math.sin(2 * phase + 1)) * (1 - posed);
-    // The name sways widely. The portrait turns less, a little to each side: it has a front but no back.
-    pivot.rotation.y = mix(0.5 * Math.sin(phase), 0.24 * Math.sin(live * 0.95), posed);
+    // The name sways with the loop; the portrait turns at its own pace, far enough to show the side of the head.
+    pivot.rotation.x = mix(-0.08 + 0.07 * Math.sin(2 * phase + 1), 0.05 * Math.sin(live * 0.5), posed);
+    pivot.rotation.y = mix(0.5 * Math.sin(phase), 0.62 * Math.sin(live * 0.72), posed);
     pivot.updateMatrixWorld(true);
+    // Turns `v` back against the sway by `k` of it: the burst stays behind the head and the forest in place.
+    const steady = (v, k) => v.applyAxisAngle(UP, -k * posed * pivot.rotation.y);
     // On the way in, everything goes round one whirl: the turn and the pull towards the middle at `f` of the way.
     const whirl = f => { const a = 7 * f * (1 - f), k = 1 - 0.65 * Math.sin(Math.PI * f); return [k * Math.cos(a), k * Math.sin(a)]; };
     camera.position.set(0, 0, mix(nameZ, bodyZ, ease(fusing * 1.2) * (gone < 1 ? 1 : 0)));
@@ -459,12 +487,12 @@ function start(host, labels, paused) {
         if (fu > 0) {
           let small;
           if (q.ci === 0) {
-            small = 0.7; spot.sub(centres[0]); spot.set(spot.x * 1.15, GROUND + (spot.y + 430) * 0.36, spot.z * 1.2 + 60);
+            small = 0.7; spot.sub(centres[0]); spot.set(spot.x * 1.15, GROUND + 35 + (spot.y + 430) * 0.36, spot.z * 1.2 + 60); steady(spot, 1);
           } else if (q.ci === 1) {
             small = 0.17 * (1 + 0.16 * thump); spot.sub(centres[1]).setY(spot.y + 110).multiplyScalar(small).add(heart); small *= 1.8;
           } else {
             small = 0.72; spot.sub(centres[2]).multiplyScalar(small);
-            a = mix(a, a * ease((Math.hypot(spot.x, spot.y) - 110) / 60), fu); spot.add(halo);   // nothing right behind the face: it would glint through
+            a = mix(a, a * ease((Math.hypot(spot.x, spot.y) - 110) / 60), fu); steady(spot.add(halo), 1);   // nothing right behind the face: it would glint through
           }
           const [c, sn] = whirl(fu), fx = mix(x, spot.x, fu), fy = mix(y, spot.y, fu);
           x = fx * c - fy * sn; y = fx * sn + fy * c; z = mix(z, spot.z, fu) + 130 * Math.sin(Math.PI * fu) * Math.sin(q.swirl);
@@ -487,7 +515,7 @@ function start(host, labels, paused) {
       for (const a of ['position', 'aColor', 'aSize', 'aAlpha']) pGeo.attributes[a].needsUpdate = true;
     }
 
-    face.visible = !!portrait && fusing > 0 && gone < 1;
+    face.visible = backing.visible = !!portrait && fusing > 0 && gone < 1;
     if (face.visible) {
       const u = fMat.uniforms;
       u.uFuse.value = fusing; u.uSign.value = signing; u.uGone.value = ease(gone); u.uWave.value = live > 0 && signing === 0 ? beat * 420 : 5000;
@@ -496,7 +524,7 @@ function start(host, labels, paused) {
     // The words sit under their pictures (just below each character's cell), then in a row under the portrait.
     labels.forEach((el, ci) => {
       const there = clamp01((fusing - JOIN * ci - FLIGHT) * 6);
-      if (there > 0) spot.set(...LABELS[ci]); else spot.copy(centres[ci]).setY(centres[ci].y - 500);
+      if (there > 0) steady(spot.set(...LABELS[ci]), 1); else spot.copy(centres[ci]).setY(centres[ci].y - 500);
       content.localToWorld(spot).project(camera);
       el.style.transform = `translate(${((spot.x + 1) / 2 * w).toFixed(1)}px, ${((1 - spot.y) / 2 * h).toFixed(1)}px) translate(-50%, 0)`;
       el.style.opacity = still ? 1 : (ease(clamp01(turn[ci] * 1.6 - 0.5)) * Math.max(1 - ease(fusing * 6), ease(there)) * (1 - ease(signing * 4))).toFixed(3);
@@ -530,7 +558,7 @@ function start(host, labels, paused) {
     ro.disconnect();
     window.removeEventListener('yl-themechange', onTheme);
     segs.forEach(s => { s.mesh.geometry.dispose(); s.mat.dispose(); });
-    head.geometry.dispose(); head.material.dispose(); pGeo.dispose(); pMat.dispose(); fGeo.dispose(); fMat.dispose(); scene.environment.dispose();
+    head.geometry.dispose(); head.material.dispose(); pGeo.dispose(); pMat.dispose(); fGeo.dispose(); fMat.dispose(); backMat.dispose(); scene.environment.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   };
