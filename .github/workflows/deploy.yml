@@ -35,7 +35,14 @@ jobs:
           node-version: 26
 
       - name: Test the tools
-        run: node --test tools/*.test.js
+        run: node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info tools/*.test.js
+
+      # No token: the Codecov account accepts tokenless uploads for public repos.
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          files: lcov.info
+          disable_search: true
 
       - name: Install the packages
         run: npm ci
