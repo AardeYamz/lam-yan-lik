@@ -12,8 +12,8 @@
 // (src/lib/portrait.js), facing the viewer under a gentle light in the photo's own colors, standing in the forest, with the lotus at the heart and the burst of energy shining behind.
 //
 // Signing. The portrait and everything round it then whirl together and settle as the name again, as an orange seal filling
-// the screen, the way a signed piece of calligraphy ends. The seal lifts away and the writing restarts. The scene sways
-// throughout and ends each loop as it began, so the loop has no seam.
+// the screen, the way a signed piece of calligraphy ends. The seal lifts away and the writing restarts. The name and the
+// pictures sway, the portrait stands still, and each loop ends as it began, so the loop has no seam.
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
