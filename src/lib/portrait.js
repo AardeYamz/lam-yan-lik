@@ -1,19 +1,18 @@
 // The person the name builds: a waist-up bust as a cloud of points, closed all the way round so it can turn. No three.js
 // here; Name3D.jsx draws and lights it.
 //
-// src/portrait.webp is five pictures side by side, made from one photo: its colors, which way the surface faces (x, y, z as
-// red, green, blue), how near the front is, how near the back is (white is nearest), and which pixels are the person. The
-// shape of the face was measured from 25 photos taken from different sides, not guessed from the one, then deepened to a real
-// head's proportions (photos from near the front make it look shallow). The nose is a little smaller than in the photo, where
-// a wide smile spreads it and the 3D camera would enlarge it again. The back of the skull is modelled, not photographed. The glasses were
-// painted out of the picture and are src/glasses.json, lines of [x, y, depth] in pixels, so that they stand clear of the face.
+// src/portrait.webp is six pictures side by side: the colors of the front, which way it faces (x, y, z as red, green, blue),
+// how near it is, how near the back is (white is nearest), which pixels are the person, and the colors of the back.
+// The colors of the front are one photo's. The shape of the face was measured from about a hundred photos taken from every side
+// up to a full profile; the outline of the skull, the nose and the hair, and the colors of the back, are from a profile photo.
+// The glasses were painted out of the picture and are src/glasses.json, lines of [x, y, depth] in pixels, so that they stand
+// clear of the face.
 import GLASSES from '../glasses.json';
 import url from '../portrait.webp';
 
-const W = 512, H = 684, SCALE = 1.78, TOP = 575;                   // pixels per picture; glyph units per pixel, and of the top edge
+const W = 512, H = 684, PANELS = 6, SCALE = 1.78, TOP = 575;                   // pixels per picture; glyph units per pixel, and of the top edge
 const NEAR = 60, FAR = -175, AXIS = -52;                           // depths of white and of black, and of the axis it turns on (pixels)
 const HEAD = { x: 245, y: 108, rx: 95, ry: 118 };                  // where the face is, in pixels: it gets the finest points
-const HAIR = [0.12, 0.125, 0.14], NECK = [0.37, 0.265, 0.22], CLOTH = [0.17, 0.38, 0.58];   // the back, which the photo does not show
 const FRAME = [0.78, 0.76, 0.77];                                  // the glasses: clear plastic with light edges
 const at = (px, py, z) => [(px - W / 2) * SCALE, TOP - py * SCALE, (z - AXIS) * SCALE];
 
@@ -28,7 +27,7 @@ export async function loadPortrait(rnd) {
   const img = new Image();
   img.src = url;
   await img.decode();
-  const canvas = document.createElement('canvas'), row = 5 * W;
+  const canvas = document.createElement('canvas'), row = PANELS * W;
   canvas.width = row; canvas.height = H;
   const g = canvas.getContext('2d', { willReadFrequently: true });
   g.drawImage(img, 0, 0);
@@ -50,10 +49,16 @@ export async function loadPortrait(rnd) {
       const n = [0, 1, 2].map(c => read(1, x, y, c) * 2 - 1), z = depth(2, x, y);
       const face = Math.min(1, Math.max(0, 2.2 - 1.6 * Math.hypot((x - HEAD.x) / HEAD.rx, (y - HEAD.y) / HEAD.ry))), density = 0.2 + 0.75 * face;   // points per pixel
       const r = read(0, x, y, 0), gr = read(0, x, y, 1), b = read(0, x, y, 2);
-      const rim = b > r ? 0.6 : r + gr + b < 0.75 && y < 130 ? 0.22 : 0;          // shirt, hair; none on skin, where it looks like a beard or a painted nose
-      const zb = depth(3, x, y), nb = behind(x, y), fade = Math.min(1, Math.max(0, (y - 132) / 34)), lock = 0.75 + 0.5 * Math.abs(Math.sin(x * 0.9 + Math.sin(y * 0.11) * 3));
-      const ear = z - zb < 9, rear = ear ? [r, gr, b] : y < 178 ? HAIR.map((v, c) => v * lock * (1 - fade) + NECK[c] * fade) : y < 205 ? NECK : CLOTH;      // an ear; hair, cut shorter towards the nape; neck; shirt
+      const rim = b > r ? 0.6 : r + gr + b < 0.75 && y < 130 ? 0.1 : 0;          // shirt, hair; none on skin, where it looks like a beard or a painted nose
+      const zb = depth(3, x, y), nb = behind(x, y);
+      const ear = z - zb < 9, rear = ear ? [r, gr, b] : [0, 1, 2].map(c => read(5, x, y, c));
       for (let k = (ear ? 0.7 : 0.2) * thin / Math.max(0.12, -nb[2]) + rnd(); k >= 1; k--) add(x + rnd(), y + rnd(), zb, nb, rear, ear ? 0 : y < 178 ? 0.04 : 0.12, ear ? 1.6 : 3.2);
+      // Round the outline, close the space between the front and the back.
+      const out = inside(x + 1, y) ? (inside(x - 1, y) ? 0 : -1) : 1;
+      if (out && !ear) for (let k = rnd(); k < (z - zb) * 0.9 * thin; k++) {
+        const t = rnd(), c = Math.min(1, Math.max(0, t * 1.6 - 0.3));
+        add(x, y + rnd(), z + (zb - z) * t, [out * 0.95, 0, 0.6 - 1.2 * t], [r, gr, b].map((v, i) => v + (rear[i] - v) * c), 0, 2.2);
+      }
       for (const [dx, dy] of [[1, 0], [0, 1]]) {
         if (!inside(x + dx, y + dy)) continue;
         const step = depth(2, x + dx, y + dy) - z, s = Math.sign(step), dim = y < 205 ? 1 : 0.8;
