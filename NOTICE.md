@@ -12,3 +12,5 @@ are listed in `/licenses/dependencies.md`, written by the build.
 
 The Yannis Lam logo and the shared theme are loaded from https://theme.yannislam.org when the site is built. They are not
 part of this repository and its licence does not cover them.
+
+The portrait in `src/portrait.webp` and `src/glasses.json` is a likeness of Yannis Lam, made from Yannis's own photos. The MIT licence does not cover it.
