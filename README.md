@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/ci.yml/badge.svg)](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/ci.yml)
 [![Build and deploy](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/deploy.yml/badge.svg)](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/deploy.yml)
+[![codecov](https://codecov.io/gh/AardeYamz/lam-yan-lik/graph/badge.svg)](https://codecov.io/gh/AardeYamz/lam-yan-lik)
 [![Release](https://img.shields.io/github/v/release/AardeYamz/lam-yan-lik)](https://github.com/AardeYamz/lam-yan-lik/releases)
 [![PR previews](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/pr-previews.yml/badge.svg)](https://github.com/AardeYamz/lam-yan-lik/actions/workflows/pr-previews.yml)
 [![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white)](https://react.dev/)
