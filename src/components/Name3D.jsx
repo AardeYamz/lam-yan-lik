@@ -32,6 +32,7 @@ const PER_CHAR = 1700;                          // particles per character
 const FILL = 0.9;                               // how much of the screen's height (or width) the seal fills
 const UP = new THREE.Vector3(0, 1, 0);
 const JOIN = 0.15, FLIGHT = 0.5;                // fusing: how far apart the characters set off, and how long each takes (of FUSE)
+const SWAY = 0.5, CALM = 0.2;                   // how far the name, and then the pictures, turn to each side (radians)
 const BEAT = 1.5;                               // seconds between heartbeats
 
 // Glass: light passes through the ribbon (tinted by the stroke's color) and a soft studio room is reflected in its
@@ -231,13 +232,13 @@ void main() {
 // darker, the same dots close the gaps between them, so that the far side does not show through.
 const FACE_VERT = `
 attribute vec3 aFrom; attribute vec3 aFromColor; attribute vec3 aNormal; attribute vec3 aColor; attribute float aRim; attribute vec3 aRand; attribute vec2 aSeal; attribute float aStart; attribute float aSize;
-uniform float uScale, uFuse, uSign, uGone, uWave, uGrow; uniform vec3 uHeart, uSealColor, uWarm;
+uniform float uScale, uFuse, uSign, uGone, uWave, uGrow; uniform vec2 uSquash; uniform vec3 uHeart, uSealColor, uWarm;
 varying float vAlpha; varying vec3 vColor;
 vec2 turn(vec2 p, float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c) * p; }
 void main() {
   float f = smoothstep(0.0, 1.0, (uFuse - aStart) / ${FLIGHT.toFixed(2)}), arc = sin(3.14159 * f);
   vec3 p = mix(aFrom, position, f);
-  p.xy = turn(p.xy, 7.0 * f * (1.0 - f)) * (1.0 - 0.65 * arc);
+  p.xy = turn(p.xy, 7.0 * f * (1.0 - f)) * (1.0 - 0.65 * arc) * (1.0 - uSquash * arc);
   p += (aRand - 0.5) * 260.0 * arc;
   float g = smoothstep(0.0, 1.0, uSign * 1.35 - aRand.y * 0.35), swirl = sin(3.14159 * g);
   p.xy = turn(mix(p.xy, aSeal * uGrow, g), 5.0 * g * (1.0 - g)) * (1.0 - 0.6 * swirl);
@@ -312,7 +313,7 @@ function start(host, labels, paused) {
   const fMat = new THREE.ShaderMaterial({
     vertexShader: FACE_VERT, fragmentShader: FACE_FRAG, transparent: true,
     uniforms: { uScale: pMat.uniforms.uScale, uFuse: { value: 0 }, uSign: { value: 0 }, uGone: { value: 0 }, uWave: { value: 0 }, uGrow: { value: 1 }, uHeart: { value: heart }, uSealColor: { value: new THREE.Color() },
-      uWarm: { value: new THREE.Color() } } });
+      uSquash: { value: new THREE.Vector2() }, uWarm: { value: new THREE.Color() } } });
   const face = new THREE.Points(fGeo, fMat);
   const backMat = fMat.clone(); backMat.uniforms = fMat.uniforms; backMat.defines = { BACKING: '' };
   const backing = new THREE.Points(fGeo, backMat);
@@ -321,7 +322,7 @@ function start(host, labels, paused) {
 
   const weight = weights(), span = 3 * CELL + 2 * GAP;
   const seal = sealPoints(COUNT, seeded(11)), sealColor = fMat.uniforms.uSealColor.value;
-  let segs = [], parts = [], centres = [], end = 0, morphAt = 0, fuseAt = 0, signAt = 0, leaveAt = 0, total = 1, grow = 1, nameZ = 1, bodyZ = 1;
+  let segs = [], parts = [], centres = [], end = 0, morphAt = 0, fuseAt = 0, signAt = 0, leaveAt = 0, total = 1, grow = 1, nameZ = 1, picZ = 1, bodyZ = 1;
 
   // Lays the strokes of the name out in writing order, and gives
   // every particle a place on a stroke to start from and a place in its character's picture to go to.
@@ -421,11 +422,24 @@ function start(host, labels, paused) {
     // Far enough back to see the whole name, or the whole portrait; frame() moves between the two.
     const back = (x, y) => Math.max(y / tan, x / (tan * camera.aspect)) * 1.08;
     nameZ = back(hw, hh); bodyZ = back(HALF.w / CELL, HALF.h / CELL);
+    // The pictures are wider than their characters, and the sway brings one end of the row close to the camera: go back far
+    // enough for every particle at every angle of the sway, with some room at the edges for the wind and the words.
+    picZ = nameZ;
+    const at = new THREE.Vector3(), roomX = tan * camera.aspect * 0.94, roomY = tan * 0.94;
+    for (const q of parts) {
+      q.pic.at(0, at); at.add(centres[q.ci]).divideScalar(CELL);
+      const low = Math.max(Math.abs(at.y), Math.abs(centres[q.ci].y / CELL - 0.56));      // the word under it
+      for (let a = -CALM; a <= CALM + 0.01; a += CALM / 2) {
+        const x = at.x * Math.cos(a) + at.z * Math.sin(a), z = at.z * Math.cos(a) - at.x * Math.sin(a);
+        picZ = Math.max(picZ, z + Math.abs(x) / roomX, z + low / roomY);
+      }
+    }
     camera.updateProjectionMatrix();
     // The seal fills the screen: as big as the visible height (or width, if that is tighter) allows.
     const viewH = bodyZ * tan, edge = 10;
     grow = FILL * Math.min(viewH / ((SEAL.h / 2 + edge) / CELL), viewH * camera.aspect / ((SEAL.w / 2 + edge) / CELL));
     fMat.uniforms.uGrow.value = grow;
+    fMat.uniforms.uSquash.value.set(v ? 0.35 : 0, v ? 0 : 0.62);                    // the whirl is as wide as the row is long: flatten it to stay on the screen
     pMat.uniforms.uScale.value = h * renderer.getPixelRatio() / (2 * tan) / CELL;   // particle sizes are in glyph units
   }
 
@@ -437,16 +451,16 @@ function start(host, labels, paused) {
     const sec = (ms - morphAt) / 1000, fusing = clamp01((ms - fuseAt) / FUSE);
     const signing = clamp01((ms - signAt) / SIGN), live = sec - (fuseAt - morphAt + FUSE * 0.85) / 1000;       // live: seconds since the portrait came together
     const beat = live > 0 ? live % BEAT : 0, thump = live > 0 ? Math.exp(-beat * 7) + 0.6 * Math.exp(-(((beat - 0.28) * 9) ** 2)) : 0;
-    const posed = ease(fusing) * (1 - ease(signing));
+    const posed = ease(fusing) * (1 - ease(signing)), pictured = ease((ms - morphAt) / MORPH);
     // The name sways with the loop; the portrait turns at its own pace, far enough to show the side of the head.
     pivot.rotation.x = mix(-0.08 + 0.07 * Math.sin(2 * phase + 1), 0.05 * Math.sin(live * 0.5), posed);
-    pivot.rotation.y = mix(0.5 * Math.sin(phase), 0.62 * Math.sin(live * 0.72), posed);
+    pivot.rotation.y = mix(mix(SWAY, CALM, pictured) * Math.sin(phase), 0.62 * Math.sin(live * 0.72), posed);
     pivot.updateMatrixWorld(true);
     // Turns `v` back against the sway by `k` of it: the burst stays behind the head and the forest in place.
     const steady = (v, k) => v.applyAxisAngle(UP, -k * posed * pivot.rotation.y);
     // On the way in, everything goes round one whirl: the turn and the pull towards the middle at `f` of the way.
-    const whirl = f => { const a = 7 * f * (1 - f), k = 1 - 0.65 * Math.sin(Math.PI * f); return [k * Math.cos(a), k * Math.sin(a)]; };
-    camera.position.set(0, 0, mix(nameZ, bodyZ, ease(fusing * 1.2) * (gone < 1 ? 1 : 0)));
+    const whirl = f => { const a = 7 * f * (1 - f), arc = Math.sin(Math.PI * f), k = 1 - 0.65 * arc, { x, y } = fMat.uniforms.uSquash.value; return [k * Math.cos(a), k * Math.sin(a), 1 - x * arc, 1 - y * arc]; };
+    camera.position.set(0, 0, mix(mix(nameZ, picZ, pictured), bodyZ, ease(fusing * 1.2) * (gone < 1 ? 1 : 0)));
     camera.updateMatrixWorld();
 
     head.visible = false;
@@ -489,8 +503,8 @@ function start(host, labels, paused) {
             small = 0.72; spot.sub(centres[2]).multiplyScalar(small);
             a = mix(a, a * ease((Math.hypot(spot.x, spot.y) - 110) / 60), fu); steady(spot.add(halo), 1);   // nothing right behind the face: it would glint through
           }
-          const [c, sn] = whirl(fu), fx = mix(x, spot.x, fu), fy = mix(y, spot.y, fu);
-          x = fx * c - fy * sn; y = fx * sn + fy * c; z = mix(z, spot.z, fu) + 130 * Math.sin(Math.PI * fu) * Math.sin(q.swirl);
+          const [c, sn, wide, tall] = whirl(fu), fx = mix(x, spot.x, fu), fy = mix(y, spot.y, fu);
+          x = (fx * c - fy * sn) * wide; y = (fx * sn + fy * c) * tall; z = mix(z, spot.z, fu) + 130 * Math.sin(Math.PI * fu) * Math.sin(q.swirl);
           size *= mix(1, small, fu);
         }
         // Signing: on the way to its place in the seal, each particle is pulled towards the middle and swept round it; it
