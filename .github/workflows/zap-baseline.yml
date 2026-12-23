@@ -17,6 +17,6 @@ jobs:
     permissions:
       contents: read
       issues: write # the report issue
-    uses: AardeYamz/infra-workflows/.github/workflows/zap-baseline.yml@b5d1455e5a987a091e289aefe9d0c1f3e4707281 # v1.25.38
+    uses: AardeYamz/infra-workflows/.github/workflows/zap-baseline.yml@b359ced91b7c522deea283399271d1b0845491be # v1.25.39
     with:
       target: https://xn--tfr143asrf.yannislam.org
