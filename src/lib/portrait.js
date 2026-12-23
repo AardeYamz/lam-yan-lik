@@ -2,14 +2,17 @@
 // here; Name3D.jsx draws and lights it.
 //
 // src/portrait.webp is five pictures side by side, made from one photo: its colors, which way the surface faces (x, y, z as
-// red, green, blue), how near the front is, how near the back is (white is nearest), and which pixels are the person. Skin
-// is shown in its own color; cloth only by how light it is, since Name3D.jsx gives it the theme's.
+// red, green, blue), how near the front is, how near the back is (white is nearest), and which pixels are the person. The
+// shape of the face was measured from 25 photos taken from different sides, not guessed from the one. The glasses were
+// painted out of the picture and are src/glasses.json, lines of [x, y, depth] in pixels, so that they stand clear of the face.
+import GLASSES from '../glasses.json';
 import url from '../portrait.webp';
 
 const W = 512, H = 684, SCALE = 1.78, TOP = 575;                   // pixels per picture; glyph units per pixel, and of the top edge
 const NEAR = 60, FAR = -175, AXIS = -52;                           // depths of white and of black, and of the axis it turns on (pixels)
 const HEAD = { x: 245, y: 108, rx: 95, ry: 118 };                  // where the face is, in pixels: it gets the finest points
-const HAIR = [0.1, 0.09, 0.1], CLOTH = [0.2, 0.35, 0.5];             // the back, which the photo does not show
+const HAIR = [0.1, 0.09, 0.1], NECK = [0.42, 0.28, 0.22], CLOTH = [0.17, 0.38, 0.58];   // the back, which the photo does not show
+const FRAME = [0.78, 0.76, 0.77];                                  // the glasses: clear plastic with light edges
 const at = (px, py, z) => [(px - W / 2) * SCALE, TOP - py * SCALE, (z - AXIS) * SCALE];
 
 // Where the three meanings settle around the bust, and the space it all needs (half, glyph units).
@@ -17,7 +20,7 @@ export const HEART = at(318, 318, 12), HALO = at(HEAD.x, HEAD.y, -215), GROUND =
 export const HALF = { w: 590, h: 735 };
 export const LABELS = [-400, 0, 400].map(x => [x, GROUND - 50, 0]);
 
-// Resolves to { count, pos, normal, col (sRGB 0..1), warm (1 skin, 0 cloth), size }. The front's points are laid out by error diffusion,
+// Resolves to { count, pos, normal, col (sRGB 0..1), rim (how much of the orange light behind it takes, 0..1), size }. The front's points are laid out by error diffusion,
 // which spaces them evenly; the back gets fewer, and steps in depth (chin to neck, arm to shirt) are filled in.
 export async function loadPortrait(rnd) {
   const img = new Image();
@@ -27,10 +30,10 @@ export async function loadPortrait(rnd) {
   canvas.width = row; canvas.height = H;
   const g = canvas.getContext('2d', { willReadFrequently: true });
   g.drawImage(img, 0, 0);
-  const px = g.getImageData(0, 0, row, H).data, pos = [], normal = [], col = [], warmth = [], size = [];
+  const px = g.getImageData(0, 0, row, H).data, pos = [], normal = [], col = [], rims = [], size = [];
   const read = (panel, x, y, c = 0) => px[(y * row + panel * W + x) * 4 + c] / 255;
   const inside = (x, y) => x >= 0 && x < W && y < H && read(4, x, y) > 0.5, depth = (panel, x, y) => FAR + (NEAR - FAR) * read(panel, x, y);
-  const add = (x, y, z, n, rgb, warm, s) => { pos.push(...at(x, y, z)); normal.push(...n); col.push(...rgb); warmth.push(warm); size.push(s * SCALE); };
+  const add = (x, y, z, n, rgb, rim, s) => { pos.push(...at(x, y, z)); normal.push(...n); col.push(...rgb); rims.push(rim); size.push(s * SCALE); };
   // Which way the back faces, from how its depth changes across a few pixels.
   const behind = (x, y) => {
     const d = (dx, dy) => (inside(x + dx, y + dy) ? depth(3, x + dx, y + dy) : FAR / 2), n = [(d(4, 0) - d(-4, 0)) / 8, (d(0, -4) - d(0, 4)) / 8, -1], l = Math.hypot(...n);
@@ -44,19 +47,27 @@ export async function loadPortrait(rnd) {
       if (!inside(x, y)) continue;
       const n = [0, 1, 2].map(c => read(1, x, y, c) * 2 - 1), z = depth(2, x, y);
       const face = Math.min(1, Math.max(0, 2.2 - 1.6 * Math.hypot((x - HEAD.x) / HEAD.rx, (y - HEAD.y) / HEAD.ry))), density = 0.2 + 0.75 * face;   // points per pixel
-      const r = read(0, x, y, 0), gr = read(0, x, y, 1), b = read(0, x, y, 2), warm = y < 200 ? 1 : Math.min(1, Math.max(0, 0.5 + (r - b) * 5));
-      if (rnd() < 0.14 * thin) add(x, y, depth(3, x, y), behind(x, y), y < 165 ? HAIR : CLOTH, y < 165 ? 1 : 0, 3.6);
+      const r = read(0, x, y, 0), gr = read(0, x, y, 1), b = read(0, x, y, 2);
+      const rim = b > r ? 0.6 : r + gr + b < 0.75 && y < 130 ? 0.22 : 0;          // shirt, hair; none on skin, where it looks like a beard or a painted nose
+      if (rnd() < 0.14 * thin) add(x, y, depth(3, x, y), behind(x, y), y < 172 ? HAIR : y < 205 ? NECK : CLOTH, 0.12, 3.6);
       for (const [dx, dy] of [[1, 0], [0, 1]]) {
         if (!inside(x + dx, y + dy)) continue;
-        const step = depth(2, x + dx, y + dy) - z, s = Math.sign(step);
-        if (Math.abs(step) > 4) for (let k = rnd(); k < Math.abs(step) * density; k++) add(x, y, z + step * rnd(), [-s * dx, s * dy, 0.3], [r * 0.8, gr * 0.8, b * 0.8], warm, 1.7 / Math.sqrt(density));
+        const step = depth(2, x + dx, y + dy) - z, s = Math.sign(step), dim = y < 172 ? 1 : 0.8;
+        if (Math.abs(step) > 4) for (let k = rnd(); k < Math.abs(step) * density; k++) add(x, y, z + step * rnd(), y < 172 ? n : [-s * dx, s * dy, 0.3], [r * dim, gr * dim, b * dim], 0, 1.7 / Math.sqrt(density));
       }
       // A surface seen edge-on needs more points, or it shows gaps once it turns to face the viewer.
       const v = density * thin / Math.max(0.35, n[2]) + carry[x + 1] + (rnd() - 0.5) * 0.12, put = Math.max(0, Math.round(v)), e = v - put;
       carry[x + 1 + dir] += e * 7 / 16; next[x + 1 - dir] += e * 3 / 16; next[x + 1] += e * 5 / 16; next[x + 1 + dir] += e / 16;
-      for (let k = 0; k < put; k++) add(x + rnd() * 0.6, y + rnd() * 0.6, z + (k ? rnd() - 0.5 : 0) * 2, n, [r, gr, b], warm, (1.5 + 0.5 * face) / Math.sqrt(density));
+      for (let k = 0; k < put; k++) add(x + rnd() * 0.6, y + rnd() * 0.6, z + (k ? rnd() - 0.5 : 0) * 2, n, [r, gr, b], rim, (1.5 + 0.5 * face) / Math.sqrt(density));
     }
     carry = next;
   }
-  return { count: size.length, pos: new Float32Array(pos), normal: new Float32Array(normal), col, warm: new Float32Array(warmth), size: new Float32Array(size) };
+  for (const line of GLASSES) for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], d = line[i].map((v, k) => v - a[k]), len = Math.hypot(...d);
+    for (let k = 0; k < len * 7; k++) {
+      const t = rnd(), turn = rnd() * 2 * Math.PI, u = Math.cos(turn), v = Math.sin(turn);      // round a thin tube
+      add(a[0] + d[0] * t + u * 0.5, a[1] + d[1] * t - v * 0.5, a[2] + d[2] * t + rnd() * 1.4, [u * 0.7, v * 0.7, 0.7], FRAME, 0, 0.8);
+    }
+  }
+  return { count: size.length, pos: new Float32Array(pos), normal: new Float32Array(normal), col, rim: new Float32Array(rims), size: new Float32Array(size) };
 }

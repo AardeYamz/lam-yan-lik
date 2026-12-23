@@ -42,8 +42,3 @@ export const readPalette = () => [...(css('--yl-color-name-gradient').match(/#[0
 
 // The theme's orange (its primary color; --color-orange is an older alias for it), which the 3D seal takes.
 export const readAccent = () => css('--md-sys-color-primary');
-
-// The colors the 3D portrait is shaded with: the page and its ink, the orange, the slate (the theme's quiet blue-grey, brown
-// in light mode) and the brightest text color.
-export const readTones = () => ({ page: css('--md-sys-color-surface'), ink: css('--md-sys-color-on-surface'), orange: css('--md-sys-color-primary'),
-  slate: css('--md-sys-color-secondary'), bright: css('--yl-color-emphasis') });

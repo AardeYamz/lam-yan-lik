@@ -17,7 +17,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { CELL, CHARS, STROKES, medianLengths, readAccent, readPalette, readTones } from '../lib/name.js';
+import { CELL, CHARS, STROKES, medianLengths, readAccent, readPalette } from '../lib/name.js';
 import { GROUND, HALF, HALO, HEART, LABELS, loadPortrait } from '../lib/portrait.js';
 
 const MEANINGS = ['forest', 'grace', 'force'];
@@ -225,15 +225,14 @@ void main() {
 // The portrait. Every point leaves one of the pictures, goes round the whirl and takes its place and its color in the
 // portrait, from the waist up; later it goes round once more into the seal.
 //
-// It is lit in the theme's colors: skin keeps its own color under a warm light, cloth runs from shadow through the theme's
-// slate to its lightest color. The light stays put while the figure turns, so it slides over the face; the burst behind adds an orange rim. On the cloth, lighter
-// dots are bigger, like a halftone. Drawn a second time as BACKING, a little larger, a little further away and a shade
+// It keeps the photo's own colors in every mode, shirt included. The photo already has its shadows, and those give the nose
+// and the cheeks their shape, so the light on top is gentle: it stays put while the figure turns and slides over the face.
+// The burst behind adds an orange rim to the hair, the shirt and the back (aRim), never to the face. Drawn a second time as BACKING, a little larger, a little further away and a shade
 // darker, the same dots close the gaps between them, so that the far side does not show through.
 const FACE_VERT = `
-attribute vec3 aFrom; attribute vec3 aFromColor; attribute vec3 aNormal; attribute vec3 aColor; attribute float aWarm; attribute vec3 aRand; attribute vec2 aSeal; attribute float aStart; attribute float aSize;
-uniform float uScale, uFuse, uSign, uGone, uWave, uGrow; uniform vec3 uHeart, uSealColor, uShadow, uWarm, uCool, uBright;
+attribute vec3 aFrom; attribute vec3 aFromColor; attribute vec3 aNormal; attribute vec3 aColor; attribute float aRim; attribute vec3 aRand; attribute vec2 aSeal; attribute float aStart; attribute float aSize;
+uniform float uScale, uFuse, uSign, uGone, uWave, uGrow; uniform vec3 uHeart, uSealColor, uWarm;
 varying float vAlpha; varying vec3 vColor;
-vec3 ramp(vec3 mid, float t) { return t < 0.5 ? mix(mix(uShadow, mid, 0.06), mid, smoothstep(0.0, 1.0, t * 2.0)) : mix(mid, uBright, min(1.0, t * 2.0 - 1.0)); }
 vec2 turn(vec2 p, float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c) * p; }
 void main() {
   float f = smoothstep(0.0, 1.0, (uFuse - aStart) / ${FLIGHT.toFixed(2)}), arc = sin(3.14159 * f);
@@ -249,11 +248,9 @@ void main() {
   vec3 n = normalize(normalMatrix * aNormal);
   float key = max(0.0, dot(n, normalize(vec3(-0.6, 0.45, 0.66)))), rim = pow(1.0 - min(1.0, abs(n.z)), 3.0);
   float ring = distance(position, uHeart) - uWave, pulse = exp(-ring * ring / 2600.0) * exp(-uWave / 260.0);   // the heartbeat
-  float shade = (0.35 + 1.15 * key) * (1.0 + 0.4 * pulse), tone = sqrt(dot(aColor, vec3(0.3, 0.55, 0.15))) * shade;
-  vec3 skin = aColor * shade * 1.3 * mix(vec3(1.0), uWarm / max(uWarm.r, 0.01), 0.16);
-  vec3 lit = mix(ramp(uCool, tone), skin, aWarm);
-  lit = mix(lit, uWarm, rim * mix(0.75, 0.45, aWarm) * smoothstep(-0.03, 0.06, aColor.g));
-  float wide = aSize * mix(0.8 + 0.4 * min(1.0, tone + rim), 1.0, aWarm);
+  float shade = (0.88 + 0.42 * key) * (1.0 + 0.4 * pulse);
+  vec3 lit = mix(aColor * shade * 1.3 * mix(vec3(1.0), uWarm / max(uWarm.r, 0.01), 0.06), uWarm, rim * aRim);
+  float wide = aSize;
 #ifdef BACKING
   wide = aSize * 1.6; gl_Position.z += 0.0016 * gl_Position.w;
 #endif
@@ -261,7 +258,7 @@ void main() {
   vAlpha = smoothstep(0.0, 0.2, f) * (1.0 - uGone);
   vColor = mix(mix(aFromColor, lit, smoothstep(0.45, 1.0, f)), uSealColor, g * g * g);
 #ifdef BACKING
-  vAlpha = f > 0.995 && g < 0.005 ? 1.0 : 0.0; vColor = lit * 0.82;
+  vAlpha = f > 0.995 && g < 0.005 ? 1.0 : 0.0; vColor = lit * 0.93;
 #endif
 }`;
 const FACE_FRAG = `
@@ -315,7 +312,7 @@ function start(host, labels, paused) {
   const fMat = new THREE.ShaderMaterial({
     vertexShader: FACE_VERT, fragmentShader: FACE_FRAG, transparent: true,
     uniforms: { uScale: pMat.uniforms.uScale, uFuse: { value: 0 }, uSign: { value: 0 }, uGone: { value: 0 }, uWave: { value: 0 }, uGrow: { value: 1 }, uHeart: { value: heart }, uSealColor: { value: new THREE.Color() },
-      uShadow: { value: new THREE.Color() }, uWarm: { value: new THREE.Color() }, uCool: { value: new THREE.Color() }, uBright: { value: new THREE.Color() } } });
+      uWarm: { value: new THREE.Color() } } });
   const face = new THREE.Points(fGeo, fMat);
   const backMat = fMat.clone(); backMat.uniforms = fMat.uniforms; backMat.defines = { BACKING: '' };
   const backing = new THREE.Points(fGeo, backMat);
@@ -382,7 +379,7 @@ function start(host, labels, paused) {
   // seal. Runs once the portrait has loaded, and again when the layout changes.
   function gather() {
     if (!portrait) return;
-    const { count, pos, normal, col, warm, size, ends } = portrait, rnd = seeded(5), src = new THREE.Vector3(), c = new THREE.Color();
+    const { count, pos, normal, col, rim, size, ends } = portrait, rnd = seeded(5), src = new THREE.Vector3(), c = new THREE.Color();
     const from = new Float32Array(count * 3), was = new Float32Array(count * 3), is = new Float32Array(count * 3), ran = new Float32Array(count * 3), start = new Float32Array(count);
     const makers = PICTURES.map(f => f(rnd));
     for (let k = 0; k < count; k++) {
@@ -393,7 +390,7 @@ function start(host, labels, paused) {
       ran.set([rnd(), rnd(), rnd()], k * 3);
       start[k] = JOIN * ci + 0.16 * rnd();
     }
-    for (const [name, arr, n] of [['position', pos, 3], ['aFrom', from, 3], ['aFromColor', was, 3], ['aNormal', normal, 3], ['aColor', is, 3], ['aWarm', warm, 1], ['aRand', ran, 3], ['aSeal', ends, 2], ['aStart', start, 1], ['aSize', size, 1]]) fGeo.setAttribute(name, new THREE.BufferAttribute(arr, n));
+    for (const [name, arr, n] of [['position', pos, 3], ['aFrom', from, 3], ['aFromColor', was, 3], ['aNormal', normal, 3], ['aColor', is, 3], ['aRim', rim, 1], ['aRand', ran, 3], ['aSeal', ends, 2], ['aStart', start, 1], ['aSize', size, 1]]) fGeo.setAttribute(name, new THREE.BufferAttribute(arr, n));
   }
   // Without the portrait (it failed to load) the pictures still gather and sign the name.
   loadPortrait(seeded(3)).then(p => {
@@ -406,10 +403,8 @@ function start(host, labels, paused) {
   function recolor() {
     const p = readPalette();
     segs.forEach(s => { s.mat.color.set(p[s.n % 6]); s.mat.emissive.copy(s.mat.color); });   // a faint glow of its own color
-    // The portrait: whichever of the page's background and ink is darker is its shadow, the lighter one its highlight.
-    const { page, ink, orange, slate, bright } = readTones(), u = fMat.uniforms, light = c => new THREE.Color(c).getHSL({}).l, day = light(page) > light(ink);
-    u.uShadow.value.set(day ? ink : page); u.uBright.value.set(day ? page : bright); u.uWarm.value.set(orange); u.uCool.value.set(slate);
     sealColor.set(readAccent() || SEAL_FALLBACK);                                              // the seal, in the theme's orange
+    fMat.uniforms.uWarm.value.copy(sealColor);                                                 // and the light behind the portrait
   }
 
   let w = 0, h = 0, vertical = null;
