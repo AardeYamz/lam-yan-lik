@@ -9,7 +9,7 @@
 // with its word underneath.
 //
 // Fusing. The three pictures are swept into one whirl and build a person from the waist up: a bust in points
-// (src/lib/portrait.js), turning from side to side under a gentle light in the photo's own colors, standing in the forest, with the lotus at the heart and the burst of energy shining behind.
+// (src/lib/portrait.js), facing the viewer under a gentle light in the photo's own colors, standing in the forest, with the lotus at the heart and the burst of energy shining behind.
 //
 // Signing. The portrait and everything round it then whirl together and settle as the name again, as an orange seal filling
 // the screen, the way a signed piece of calligraphy ends. The seal lifts away and the writing restarts. The scene sways
@@ -30,7 +30,6 @@ const RING = 16, FLAT = 0.72;                   // points around a ribbon; how m
 const LIFT = 350;                               // ms the brush is off the page between characters
 const PER_CHAR = 1700;                          // particles per character
 const FILL = 0.9;                               // how much of the screen's height (or width) the seal fills
-const UP = new THREE.Vector3(0, 1, 0);
 const JOIN = 0.15, FLIGHT = 0.5;                // fusing: how far apart the characters set off, and how long each takes (of FUSE)
 const SWAY = 0.5, CALM = 0.2;                   // how far the name, and then the pictures, turn to each side (radians)
 const BEAT = 1.5;                               // seconds between heartbeats
@@ -227,7 +226,7 @@ void main() {
 // portrait, from the waist up; later it goes round once more into the seal.
 //
 // It keeps the photo's own colors in every mode, shirt included. The photo already has its shadows, and those give the nose
-// and the cheeks their shape, so the light on top is gentle: it stays put while the figure turns and slides over the face.
+// and the cheeks their shape, so the light on top is gentle.
 // The burst behind adds an orange rim to the hair, the shirt and the back (aRim), never to the face. Drawn a second time as BACKING, a little larger, a little further away and a shade
 // darker, the same dots close the gaps between them, so that the far side does not show through.
 const FACE_VERT = `
@@ -452,12 +451,10 @@ function start(host, labels, paused) {
     const signing = clamp01((ms - signAt) / SIGN), live = sec - (fuseAt - morphAt + FUSE * 0.85) / 1000;       // live: seconds since the portrait came together
     const beat = live > 0 ? live % BEAT : 0, thump = live > 0 ? Math.exp(-beat * 7) + 0.6 * Math.exp(-(((beat - 0.28) * 9) ** 2)) : 0;
     const posed = ease(fusing) * (1 - ease(signing)), pictured = ease((ms - morphAt) / MORPH);
-    // The name sways with the loop; the portrait turns at its own pace, far enough to show the side of the head.
-    pivot.rotation.x = mix(-0.08 + 0.07 * Math.sin(2 * phase + 1), 0.05 * Math.sin(live * 0.5), posed);
-    pivot.rotation.y = mix(mix(SWAY, CALM, pictured) * Math.sin(phase), 0.62 * Math.sin(live * 0.72), posed);
+    // The name sways with the loop; the portrait faces the viewer and stays still.
+    pivot.rotation.x = (-0.08 + 0.07 * Math.sin(2 * phase + 1)) * (1 - posed);
+    pivot.rotation.y = mix(SWAY, CALM, pictured) * Math.sin(phase) * (1 - posed);
     pivot.updateMatrixWorld(true);
-    // Turns `v` back against the sway by `k` of it: the burst stays behind the head and the forest in place.
-    const steady = (v, k) => v.applyAxisAngle(UP, -k * posed * pivot.rotation.y);
     // On the way in, everything goes round one whirl: the turn and the pull towards the middle at `f` of the way.
     const whirl = f => { const a = 7 * f * (1 - f), arc = Math.sin(Math.PI * f), k = 1 - 0.65 * arc, { x, y } = fMat.uniforms.uSquash.value; return [k * Math.cos(a), k * Math.sin(a), 1 - x * arc, 1 - y * arc]; };
     camera.position.set(0, 0, mix(mix(nameZ, picZ, pictured), bodyZ, ease(fusing * 1.2) * (gone < 1 ? 1 : 0)));
@@ -496,12 +493,12 @@ function start(host, labels, paused) {
         if (fu > 0) {
           let small;
           if (q.ci === 0) {
-            small = 0.7; spot.sub(centres[0]); spot.set(spot.x * 1.15, GROUND + 35 + (spot.y + 430) * 0.36, spot.z * 1.2 + 60); steady(spot, 1);
+            small = 0.7; spot.sub(centres[0]); spot.set(spot.x * 1.15, GROUND + 35 + (spot.y + 430) * 0.36, spot.z * 1.2 + 60);
           } else if (q.ci === 1) {
             small = 0.17 * (1 + 0.16 * thump); spot.sub(centres[1]).setY(spot.y + 110).multiplyScalar(small).add(heart); small *= 1.8;
           } else {
             small = 0.72; spot.sub(centres[2]).multiplyScalar(small);
-            a = mix(a, a * ease((Math.hypot(spot.x, spot.y) - 110) / 60), fu); steady(spot.add(halo), 1);   // nothing right behind the face: it would glint through
+            a = mix(a, a * ease((Math.hypot(spot.x, spot.y) - 110) / 60), fu); spot.add(halo);   // nothing right behind the face: it would glint through
           }
           const [c, sn, wide, tall] = whirl(fu), fx = mix(x, spot.x, fu), fy = mix(y, spot.y, fu);
           x = (fx * c - fy * sn) * wide; y = (fx * sn + fy * c) * tall; z = mix(z, spot.z, fu) + 130 * Math.sin(Math.PI * fu) * Math.sin(q.swirl);
@@ -533,7 +530,7 @@ function start(host, labels, paused) {
     // The words sit under their pictures (just below each character's cell), then in a row under the portrait.
     labels.forEach((el, ci) => {
       const there = clamp01((fusing - JOIN * ci - FLIGHT) * 6);
-      if (there > 0) steady(spot.set(...LABELS[ci]), 1); else spot.copy(centres[ci]).setY(centres[ci].y - 500);
+      if (there > 0) spot.set(...LABELS[ci]); else spot.copy(centres[ci]).setY(centres[ci].y - 500);
       content.localToWorld(spot).project(camera);
       el.style.transform = `translate(${((spot.x + 1) / 2 * w).toFixed(1)}px, ${((1 - spot.y) / 2 * h).toFixed(1)}px) translate(-50%, 0)`;
       el.style.opacity = still ? 1 : (ease(clamp01(turn[ci] * 1.6 - 0.5)) * Math.max(1 - ease(fusing * 6), ease(there)) * (1 - ease(signing * 4))).toFixed(3);
