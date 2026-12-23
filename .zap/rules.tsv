@@ -1,0 +1,5 @@
+10015	IGNORE	(Cache-control: no-cache is intended, so a deploy shows at once)
+10027	IGNORE	(Suspicious comments: matches ordinary words in the inlined theme and minified bundles)
+10049	IGNORE	(Cacheable content: the site is public)
+10050	IGNORE	(Retrieved from cache: the CDN is intended)
+90004	IGNORE	(COEP: would block the theme host's images and Cloudflare's beacon)

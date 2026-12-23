@@ -20,3 +20,4 @@ jobs:
     uses: AardeYamz/infra-workflows/.github/workflows/zap-baseline.yml@49c5941f5638de8b1ec259cbfebaec5841ecb9b3 # v1.25.41
     with:
       target: https://xn--tfr143asrf.yannislam.org
+      rules-file: .zap/rules.tsv

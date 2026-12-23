@@ -17,7 +17,7 @@ const PAGES = ['index.html', 'stroke-order/index.html', 'copy/index.html', '404.
 
 // The Content-Security-Policy hashes the inline <script> and <style> blocks of the built pages (the theme, which is the
 // same on every page), so the policy allows exactly those. Everything else the pages load is same-origin or the theme host.
-// Sent as Report-Only: violations show in the browser console and are not blocked until the report is clean.
+// Cloudflare injects its Web Analytics beacon at the edge, so it is in no build: its hosts are allowed by name.
 function cspFor(dist) {
   const scripts = new Set(), styles = new Set();
   const hash = code => "'sha256-" + crypto.createHash('sha256').update(code, 'utf8').digest('base64') + "'";
@@ -35,10 +35,10 @@ function cspFor(dist) {
   walk(dist);
   return [
     "default-src 'none'",
-    ["script-src 'self'", ...scripts].join(' '),
+    ["script-src 'self' https://static.cloudflareinsights.com", ...scripts].join(' '),
     ["style-src 'self'", ...styles].join(' '),
     "img-src 'self' data: https://theme.yannislam.org",
-    "connect-src 'self'",
+    "connect-src 'self' https://cloudflareinsights.com",
     "font-src 'self'",
     "manifest-src 'self'",
     "base-uri 'none'",
@@ -75,7 +75,7 @@ if (!fs.existsSync(path.join(root, 'node_modules/vite'))) execSync('npm ci --no-
       'Cross-Origin-Opener-Policy: same-origin',
       'Cross-Origin-Resource-Policy: same-origin',
       'Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
-      'Content-Security-Policy-Report-Only: ' + cspFor(site)
+      'Content-Security-Policy: ' + cspFor(site)
     ];
     fs.writeFileSync(path.join(site, '_headers'), '/*\n' + headers.map(h => '  ' + h + '\n').join(''));
     console.log('staged site/');
