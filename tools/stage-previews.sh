@@ -36,8 +36,9 @@ for n in $prs; do
   git worktree remove --force "$dir"
 done
 
-# Previews are not for search engines. Appended to the root rules build.js wrote.
-printf '/pull/*\n  X-Robots-Tag: noindex, nofollow\n/pulls/*\n  X-Robots-Tag: noindex, nofollow\n' >> site/_headers
+# Previews are not for search engines. Appended to the root rules build.js wrote. The root CSP is dropped there: its
+# hashes are main's (a PR may change the inline theme), and the /pulls/ list loads its grid from another host.
+printf '/pull/*\n  ! Content-Security-Policy\n  X-Robots-Tag: noindex, nofollow\n/pulls/*\n  ! Content-Security-Policy\n  X-Robots-Tag: noindex, nofollow\n' >> site/_headers
 
 # A closed or merged PR's preview is gone, so send its old link to the home page instead of a 404 (tools/redirects.js
 # keeps the rules within Cloudflare's limits).
