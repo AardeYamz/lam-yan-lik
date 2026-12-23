@@ -23,7 +23,7 @@ jobs:
       security-events: write  # zizmor and CodeQL upload SARIF
       actions: read
       id-token: write         # ci.yml's nested sync-prs job asks for it, even when off
-    uses: AardeYamz/infra-workflows/.github/workflows/ci.yml@b5d1455e5a987a091e289aefe9d0c1f3e4707281 # v1.25.38
+    uses: AardeYamz/infra-workflows/.github/workflows/ci.yml@49c5941f5638de8b1ec259cbfebaec5841ecb9b3 # v1.25.41
     with:
       d2: true
       # Code scanning and dependency review need a public repo.
@@ -40,7 +40,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write   # comments which branches to delete
-    uses: AardeYamz/infra-workflows/.github/workflows/branch-limit.yml@b5d1455e5a987a091e289aefe9d0c1f3e4707281 # v1.25.38
+    uses: AardeYamz/infra-workflows/.github/workflows/branch-limit.yml@49c5941f5638de8b1ec259cbfebaec5841ecb9b3 # v1.25.41
 
   # A Dependabot PR also runs the build from deploy.yml here, because automerge.yml merges only after this whole workflow passed.
   build:
