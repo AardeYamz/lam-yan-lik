@@ -72,6 +72,8 @@ if (!fs.existsSync(path.join(root, 'node_modules/vite'))) execSync('npm ci --no-
       'Cache-Control: no-cache',
       'Strict-Transport-Security: max-age=63072000',
       'X-Frame-Options: DENY',
+      'Cross-Origin-Opener-Policy: same-origin',
+      'Cross-Origin-Resource-Policy: same-origin',
       'Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
       'Content-Security-Policy-Report-Only: ' + cspFor(site)
     ];
