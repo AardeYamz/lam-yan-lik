@@ -22,7 +22,7 @@ jobs:
       contents: read
       pull-requests: read
       actions: write   # lists runs and artifacts; dispatches pr-previews-deploy.yml
-    uses: AardeYamz/infra-workflows/.github/workflows/preview-build.yml@a3026392ef8f08aeeca82b5cbb7712ac65577b74 # v1.25.48
+    uses: AardeYamz/infra-workflows/.github/workflows/preview-build.yml@2758fff932ee5e04f8ac868aec49c601a3d95511 # v1.25.49
     with:
       node-version: 26
       install: npm ci
@@ -42,7 +42,7 @@ jobs:
       contents: read    # checks that the deploy workflow is on main
       actions: write    # dispatches it, when the broker gives no token
       id-token: write   # proves to the broker which repo and workflow this is
-    uses: AardeYamz/infra-workflows/.github/workflows/preview-dispatch-broker.yml@a3026392ef8f08aeeca82b5cbb7712ac65577b74 # v1.25.48
+    uses: AardeYamz/infra-workflows/.github/workflows/preview-dispatch-broker.yml@2758fff932ee5e04f8ac868aec49c601a3d95511 # v1.25.49
     with:
       deploy-workflow: pr-previews-deploy.yml
       broker-url: ${{ vars.BROKER_URL }}
