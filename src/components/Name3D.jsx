@@ -248,7 +248,7 @@ void main() {
   vec3 n = normalize(normalMatrix * aNormal);
   float key = max(0.0, dot(n, normalize(vec3(-0.6, 0.45, 0.66)))), rim = pow(1.0 - min(1.0, abs(n.z)), 3.0);
   float ring = distance(position, uHeart) - uWave, pulse = exp(-ring * ring / 2600.0) * exp(-uWave / 260.0);   // the heartbeat
-  float shade = (0.88 + 0.42 * key) * (1.0 + 0.4 * pulse);
+  float shade = (0.7 + 0.62 * key + 0.25 * max(0.0, -n.z) * max(0.0, 0.4 + n.y)) * (1.0 + 0.4 * pulse);
   vec3 lit = mix(aColor * shade * 1.3 * mix(vec3(1.0), uWarm / max(uWarm.r, 0.01), 0.06), uWarm, rim * aRim);
   float wide = aSize;
 #ifdef BACKING
