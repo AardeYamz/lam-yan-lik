@@ -53,4 +53,5 @@ main.copy{gap:1.25rem;padding:1.5rem var(--yl-gutter,1rem) 3rem}
   .links .seg .yl-btn{flex:1}
   .home svg.name.v{height:calc(100svh - 14rem)}
   .stage3d{height:calc(100svh - 13rem)}
+  .meaning{font-size:.8rem;letter-spacing:.15em;margin-right:-.15em}
 }

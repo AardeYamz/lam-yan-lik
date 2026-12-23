@@ -45,7 +45,8 @@ src/
   pages/          HTML shells: index.html, stroke-order/, copy/
   entries/        React entry per page (home, stroke-order, copy)
   components/     Name3D (three.js) and NameSvg (2D strokes)
-  lib/            shared hooks, name data helpers, and body.js: the person the 3D name fuses into (skin, bones, roots)
+  lib/            shared hooks, name data helpers, and portrait.js: the portrait the 3D name fuses into, as points
+  portrait.webp    its source: color, depth and cutout side by side, made from one photo
   stroke-data.json
 tools/            build.js, check.js, redirects.js, stage-previews.sh, theme.js (pin/bump yl-theme)
 theme.json        pinned yl-theme version and hash
