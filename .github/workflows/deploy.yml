@@ -10,7 +10,7 @@ on:
     # closed: redeploys without the PR's preview
     types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
-  workflow_call:   # ci.yml runs this build on Dependabot PRs, so that automerge.yml waits for it
+  workflow_call: # ci.yml runs this build on Dependabot PRs, so that automerge.yml waits for it
 
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
     # that ci.yml calls (Dependabot PRs) apart from this workflow's own run. Pushes to main are never cancelled.
     concurrency:
       group: ${{ github.workflow }}-build-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}   # a closed PR has nothing to build; pr-previews.yml drops its preview
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }} # a closed PR has nothing to build; pr-previews.yml drops its preview
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:

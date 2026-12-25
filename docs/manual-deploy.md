@@ -4,18 +4,18 @@ How to build and deploy 林恩力.yannislam.org from your own machine when GitHu
 Actions billing fails and jobs never start). These steps do what `.github/workflows/pr-previews-deploy.yml` does: they publish main
 at the root and every open PR at `/pull/<number>/`.
 
-> **A deploy replaces all of the Worker's assets.** Always stage main *and* every open PR (step 3). If you deploy a
+> **A deploy replaces all of the Worker's assets.** Always stage main _and_ every open PR (step 3). If you deploy a
 > plain `node tools/build.js --site`, every preview disappears. If you deploy from a PR branch, that PR's version goes
 > live as the production site.
 
 ## 1. Prerequisites
 
-| Tool | Check | Notes |
-|---|---|---|
-| Node.js 26 or newer | `node --version` | the version CI uses |
-| git | `git --version` | |
-| GitHub CLI, logged in | `gh auth status` | lists the open PRs to stage |
-| Cloudflare access to the account that owns the `lam-yan-lik` Worker | | wrangler runs through `npx`, so there is nothing to install |
+| Tool                                                                | Check            | Notes                                                       |
+| ------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------- |
+| Node.js 26 or newer                                                 | `node --version` | the version CI uses                                         |
+| git                                                                 | `git --version`  |                                                             |
+| GitHub CLI, logged in                                               | `gh auth status` | lists the open PRs to stage                                 |
+| Cloudflare access to the account that owns the `lam-yan-lik` Worker |                  | wrangler runs through `npx`, so there is nothing to install |
 
 On Windows, run every command below in **Git Bash** (`tools/stage-previews.sh` is a bash script).
 

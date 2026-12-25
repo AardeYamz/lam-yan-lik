@@ -5,7 +5,7 @@ name: ZAP baseline
 # zap-baseline.yml). Nothing is attacked: the baseline scan only crawls and reads responses.
 on:
   schedule:
-    - cron: '41 7 * * 1' # Mondays 7:41 AM Eastern
+    - cron: "41 7 * * 1" # Mondays 7:41 AM Eastern
       timezone: America/New_York
   workflow_dispatch:
 

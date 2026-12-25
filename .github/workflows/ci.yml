@@ -19,19 +19,20 @@ jobs:
   ci:
     permissions:
       contents: read
-      pull-requests: write    # ci.yml's nested branch-limit job asks for it (checked at start)
-      security-events: write  # zizmor and CodeQL upload SARIF
+      pull-requests: write # ci.yml's nested branch-limit job asks for it (checked at start)
+      security-events: write # zizmor and CodeQL upload SARIF
       actions: read
-      id-token: write         # ci.yml's nested sync-prs job asks for it, even when off
-    uses: AardeYamz/infra-workflows/.github/workflows/ci.yml@2758fff932ee5e04f8ac868aec49c601a3d95511 # v1.25.49
+      id-token: write # ci.yml's nested sync-prs job asks for it, even when off
+    uses: AardeYamz/infra-workflows/.github/workflows/ci.yml@c99cdbb8e9c43c0b5c3030d56dac72f0f99b401e # v1.26.0
     with:
+      prettier: true
       d2: true
       # Code scanning and dependency review need a public repo.
       zizmor-advanced-security: ${{ !github.event.repository.private }}
       codeql: ${{ !github.event.repository.private }}
       dependency-review: ${{ !github.event.repository.private }}
       dependency-review-severity: high
-      runs-on: ubuntu-26.04  # public repo: GitHub-hosted runner
+      runs-on: ubuntu-26.04 # public repo: GitHub-hosted runner
 
   # Fails while the repo has more than 40 branches and comments which to delete. Its own job, so that it alone can write
   # to the PR; it checks out nothing. Required check: branch-limit / Branch limit.
@@ -39,7 +40,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-      pull-requests: write   # comments which branches to delete
+      pull-requests: write # comments which branches to delete
     uses: AardeYamz/infra-workflows/.github/workflows/branch-limit.yml@2758fff932ee5e04f8ac868aec49c601a3d95511 # v1.25.49
 
   # A Dependabot PR also runs the build from deploy.yml here, because automerge.yml merges only after this whole workflow passed.
@@ -48,4 +49,4 @@ jobs:
       github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
     permissions:
       contents: read
-    uses: ./.github/workflows/deploy.yml   # zizmor: ignore[self-repository] actionlint does not parse the $/ form yet
+    uses: ./.github/workflows/deploy.yml # zizmor: ignore[self-repository] actionlint does not parse the $/ form yet
