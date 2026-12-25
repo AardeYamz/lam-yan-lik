@@ -38,7 +38,8 @@ jobs:
       pr-path: pull/{n}
       preview-url: https://cn.yannisl.am/pull/{n}/
       index-path: pulls # the list of the open PRs' previews (shared preview-index)
-      index-title: PR previews
+      index-title: 林恩力
+      index-main-url: https://cn.yannislam.org/
       stage-command: |
         test -f site/index.html
         # A PR's own _headers would be ignored here (the root one covers /pull/*).
