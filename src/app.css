@@ -1,57 +1,225 @@
 /* Page styles on top of the shared theme (yl-theme.css, inlined into every page by the build). */
 /* Read by screen readers only: the home page's h1 has no visible text. */
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.yl-head > .yl-actions{flex:0 0 auto;margin-left:auto}
-main{display:flex;flex-direction:column;align-items:center}
-main.home{gap:2rem;padding:1rem var(--yl-gutter,1rem) 3rem}
-main.order{gap:1.5rem;padding:1rem var(--yl-gutter,1rem) 3rem}
-main.home.is3d{padding:0}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.yl-head > .yl-actions {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+main.home {
+  gap: 2rem;
+  padding: 1rem var(--yl-gutter, 1rem) 3rem;
+}
+main.order {
+  gap: 1.5rem;
+  padding: 1rem var(--yl-gutter, 1rem) 3rem;
+}
+main.home.is3d {
+  padding: 0;
+}
 
-svg.name{height:auto}
-svg.name .stroke{stroke:var(--c0)}
-svg.name .c1{stroke:var(--c1)}svg.name .c2{stroke:var(--c2)}svg.name .c3{stroke:var(--c3)}svg.name .c4{stroke:var(--c4)}svg.name .c5{stroke:var(--c5)}
-svg.name .box{fill:var(--md-sys-color-surface-container);stroke:var(--md-sys-color-outline);stroke-width:4}
+svg.name {
+  height: auto;
+}
+svg.name .stroke {
+  stroke: var(--c0);
+}
+svg.name .c1 {
+  stroke: var(--c1);
+}
+svg.name .c2 {
+  stroke: var(--c2);
+}
+svg.name .c3 {
+  stroke: var(--c3);
+}
+svg.name .c4 {
+  stroke: var(--c4);
+}
+svg.name .c5 {
+  stroke: var(--c5);
+}
+svg.name .box {
+  fill: var(--md-sys-color-surface-container);
+  stroke: var(--md-sys-color-outline);
+  stroke-width: 4;
+}
 
 /* The glow under the name: the accent at 7 to 9%. This page's own (the theme has no token for it), one value per mode. */
-:root{--name-glow:rgba(255,165,0,.07)}
-:root[data-theme="light"]{--name-glow:rgba(217,114,12,.08)}
-:root[data-theme="dark"]{--name-glow:rgba(255,176,32,.09)}
-.home svg.name{width:min(96vw,1200px);overflow:visible;filter:drop-shadow(0 .4rem 1.2rem var(--name-glow))}
-.home svg.name.v{width:auto;height:calc(100svh - 11rem);max-width:96vw}
-.links{position:fixed;left:0;right:0;bottom:max(1.5rem,env(safe-area-inset-bottom));margin:0 auto;width:fit-content;max-width:calc(100% - 1rem);z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:.75rem;white-space:nowrap}
-.links .yl-btn{background:var(--md-sys-color-surface)}
-.links .play{display:inline-flex;align-items:center;justify-content:center}
-.links .play svg{width:1.1em;height:1.1em;fill:currentColor}
+:root {
+  --name-glow: rgba(255, 165, 0, 0.07);
+}
+:root[data-theme="light"] {
+  --name-glow: rgba(217, 114, 12, 0.08);
+}
+:root[data-theme="dark"] {
+  --name-glow: rgba(255, 176, 32, 0.09);
+}
+.home svg.name {
+  width: min(96vw, 1200px);
+  overflow: visible;
+  filter: drop-shadow(0 0.4rem 1.2rem var(--name-glow));
+}
+.home svg.name.v {
+  width: auto;
+  height: calc(100svh - 11rem);
+  max-width: 96vw;
+}
+.links {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  margin: 0 auto;
+  width: fit-content;
+  max-width: calc(100% - 1rem);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  white-space: nowrap;
+}
+.links .yl-btn {
+  background: var(--md-sys-color-surface);
+}
+.links .play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.links .play svg {
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentColor;
+}
 /* 2D / 3D: two buttons joined into one control; the pressed one is filled. */
-.seg{display:flex}
-.seg .yl-btn{border-radius:0;min-width:3.25rem}
-.seg .yl-btn:first-child{border-radius:999px 0 0 999px}
-.seg .yl-btn:last-child{border-radius:0 999px 999px 0;margin-left:-1px}
-.seg .yl-btn[aria-pressed="true"]{background:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary)}
+.seg {
+  display: flex;
+}
+.seg .yl-btn {
+  border-radius: 0;
+  min-width: 3.25rem;
+}
+.seg .yl-btn:first-child {
+  border-radius: 999px 0 0 999px;
+}
+.seg .yl-btn:last-child {
+  border-radius: 0 999px 999px 0;
+  margin-left: -1px;
+}
+.seg .yl-btn[aria-pressed="true"] {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
 
-.order svg.name{width:min(98vw,1400px)}
+.order svg.name {
+  width: min(98vw, 1400px);
+}
 /* Phones: the name runs downwards, like traditional Chinese writing, scaled to the screen height so the whole column fits with the caption and buttons. */
-.order svg.name.v{width:auto;height:calc(100svh - 14rem);max-width:96vw}
-.say{margin:0;font:400 1rem var(--yl-mono);letter-spacing:.08em;color:var(--md-sys-color-on-surface-variant)}
-.ctl{display:flex;gap:.75rem;flex-wrap:wrap;justify-content:center}
+.order svg.name.v {
+  width: auto;
+  height: calc(100svh - 14rem);
+  max-width: 96vw;
+}
+.say {
+  margin: 0;
+  font: 400 1rem var(--yl-mono);
+  letter-spacing: 0.08em;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.ctl {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
 
-.stage3d{position:relative;overflow:hidden;width:100%;height:calc(100svh - 10rem);min-height:16rem}
-.stage3d canvas{display:block}
+.stage3d {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: calc(100svh - 10rem);
+  min-height: 16rem;
+}
+.stage3d canvas {
+  display: block;
+}
 /* forest / grace / force: Name3D.jsx places each word under its character and fades it in and out. */
-.meaning{position:absolute;left:0;top:0;opacity:0;pointer-events:none;font:400 1rem var(--yl-mono);letter-spacing:.3em;margin-right:-.3em;color:var(--md-sys-color-on-surface-variant)}
+.meaning {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+  font: 400 1rem var(--yl-mono);
+  letter-spacing: 0.3em;
+  margin-right: -0.3em;
+  color: var(--md-sys-color-on-surface-variant);
+}
 
 /* /copy/: the name as selectable text, one row per spelling, with a copy button. */
-main.copy{gap:1.25rem;padding:1.5rem var(--yl-gutter,1rem) 3rem}
-.copyrow{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;justify-content:center;width:min(100%,40rem)}
-.copylabel{flex:0 0 5rem;font:400 .875rem var(--yl-mono);color:var(--md-sys-color-on-surface-variant)}
-.copytext{flex:1 1 auto;font-size:clamp(1.75rem,8vw,3rem);user-select:all;word-break:break-word}
+main.copy {
+  gap: 1.25rem;
+  padding: 1.5rem var(--yl-gutter, 1rem) 3rem;
+}
+.copyrow {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: min(100%, 40rem);
+}
+.copylabel {
+  flex: 0 0 5rem;
+  font: 400 0.875rem var(--yl-mono);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.copytext {
+  flex: 1 1 auto;
+  font-size: clamp(1.75rem, 8vw, 3rem);
+  user-select: all;
+  word-break: break-word;
+}
 
 /* Phones: a 2 x 2 grid with equal cells; the name gives up the height the second row takes. */
-@media (max-width:700px){
-  .links{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
-  .links .yl-btn{justify-content:center;text-align:center}
-  .links .seg .yl-btn{flex:1}
-  .home svg.name.v{height:calc(100svh - 14rem)}
-  .stage3d{height:calc(100svh - 13rem)}
-  .meaning{font-size:.8rem;letter-spacing:.15em;margin-right:-.15em}
+@media (max-width: 700px) {
+  .links {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  .links .yl-btn {
+    justify-content: center;
+    text-align: center;
+  }
+  .links .seg .yl-btn {
+    flex: 1;
+  }
+  .home svg.name.v {
+    height: calc(100svh - 14rem);
+  }
+  .stage3d {
+    height: calc(100svh - 13rem);
+  }
+  .meaning {
+    font-size: 0.8rem;
+    letter-spacing: 0.15em;
+    margin-right: -0.15em;
+  }
 }

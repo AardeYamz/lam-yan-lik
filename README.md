@@ -60,8 +60,8 @@ wrangler.jsonc    Cloudflare Worker config
 
 ## Related repos
 
-| Repo | Role |
-|---|---|
+| Repo                                                            | Role                |
+| --------------------------------------------------------------- | ------------------- |
 | [infra-workflows](https://github.com/AardeYamz/infra-workflows) | shared CI workflows |
 
 The theme, the zone's DNS and the Cloudflare token are managed in other repositories.
@@ -77,13 +77,13 @@ npm run check    # verify the built pages
 
 ## How it is built
 
-| Workflow | What it does | Keys |
-|---|---|---|
-| `ci.yml` | shared lint, CodeQL and dependency review; on a Dependabot PR also the build; merges Dependabot PRs that pass (patch, minor, dev-only majors) | none |
-| `deploy.yml` | tests the tools, builds and checks the pages (no deploy) | none |
-| `pr-previews.yml` | builds each open PR once per commit as an artifact `pr-<n>-<sha>`, through the shared `preview-build`; no secrets meet PR code | none |
+| Workflow                 | What it does                                                                                                                                                           | Keys                                                                                                     |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `ci.yml`                 | shared lint, CodeQL and dependency review; on a Dependabot PR also the build; merges Dependabot PRs that pass (patch, minor, dev-only majors)                          | none                                                                                                     |
+| `deploy.yml`             | tests the tools, builds and checks the pages (no deploy)                                                                                                               | none                                                                                                     |
+| `pr-previews.yml`        | builds each open PR once per commit as an artifact `pr-<n>-<sha>`, through the shared `preview-build`; no secrets meet PR code                                         | none                                                                                                     |
 | `pr-previews-deploy.yml` | publishes `main` and every open PR together to Cloudflare Workers (public), through the shared `preview-deploy`; then tags and releases a newly deployed `main` commit | secrets `CLOUDFLARE_API_TOKEN_SCOPED` (Editor on the `lam-yan-lik` Worker only), `CLOUDFLARE_ACCOUNT_ID` |
-| `retry.yml` | re-runs a job lost with its runner, through the shared `retry-failed` | none |
+| `retry.yml`              | re-runs a job lost with its runner, through the shared `retry-failed`                                                                                                  | none                                                                                                     |
 
 Shared workflows come from [infra-workflows](https://github.com/AardeYamz/infra-workflows), pinned by SHA. Jobs run on GitHub-hosted runners.
 

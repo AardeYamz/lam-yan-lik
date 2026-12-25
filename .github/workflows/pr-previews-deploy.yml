@@ -21,13 +21,13 @@ jobs:
   deploy:
     permissions:
       contents: read
-      actions: read          # lists runs and downloads their artifacts
-      pull-requests: write   # comments the preview links
+      actions: read # lists runs and downloads their artifacts
+      pull-requests: write # comments the preview links
     uses: AardeYamz/infra-workflows/.github/workflows/preview-deploy.yml@2758fff932ee5e04f8ac868aec49c601a3d95511 # v1.25.49
     with:
       build-workflow: pr-previews.yml
       provider: cloudflare
-      keep-routes: true   # the token may not save routes or domains: after changing them, run `wrangler triggers deploy` with a wider token
+      keep-routes: true # the token may not save routes or domains: after changing them, run `wrangler triggers deploy` with a wider token
       runs-on: ubuntu-26.04
       node-version: 26
       install: npm ci
@@ -37,7 +37,7 @@ jobs:
       main-output: main-site
       pr-path: pull/{n}
       preview-url: https://cn.yannisl.am/pull/{n}/
-      index-path: pulls   # the list of the open PRs' previews (shared preview-index)
+      index-path: pulls # the list of the open PRs' previews (shared preview-index)
       index-title: PR previews
       stage-command: |
         test -f site/index.html
@@ -50,7 +50,7 @@ jobs:
         # keeps the rules within Cloudflare's limits).
         gh pr list --state all --limit 5000 --json number,state --jq '.[] | select(.state != "OPEN") | .number' | node tools/redirects.js > site/_redirects
     secrets:
-      deploy-token: ${{ secrets.CLOUDFLARE_API_TOKEN_SCOPED }}   # Editor on the lam-yan-lik Worker only
+      deploy-token: ${{ secrets.CLOUDFLARE_API_TOKEN_SCOPED }} # Editor on the lam-yan-lik Worker only
       deploy-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   # One release per commit: a deploy that only changes the PR previews finds main already released, and a release that
@@ -62,7 +62,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
-      contents: write   # creates the tag and the release
+      contents: write # creates the tag and the release
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
